@@ -11,7 +11,7 @@
 export const QUEST_CHAINS = [
   {
     id: 'chain-wave',
-    icon: '🌊',
+    icon: 'map',
     steps: [
       {
         name: 'Reach Wave 10',
@@ -49,7 +49,7 @@ export const QUEST_CHAINS = [
   },
   {
     id: 'chain-forges',
-    icon: '🔨',
+    icon: 'forge',
     steps: [
       {
         name: 'Forge 5 Items',
@@ -82,7 +82,7 @@ export const QUEST_CHAINS = [
   },
   {
     id: 'chain-kills',
-    icon: '⚔',
+    icon: 'leftHand',
     steps: [
       {
         name: 'Kill 30 Enemies',
@@ -115,20 +115,20 @@ export const QUEST_CHAINS = [
   },
   {
     id: 'chain-ascend',
-    icon: '🔮',
+    icon: 'anvil',
     steps: [
       {
-        name: 'Upgrade the Forge 10 Times',
+        name: 'Reach forge level 10',
         condition: { type: 'ascensions', target: 10 },
         reward: { type: 'tokens', value: 2 },
       },
       {
-        name: 'Upgrade the Forge 20 Times',
+        name: 'Reach forge level 20',
         condition: { type: 'ascensions', target: 20 },
         reward: { type: 'tokens', value: 3 },
       },
       {
-        name: 'Upgrade the Forge 35 Times',
+        name: 'Reach forge level 35',
         condition: { type: 'ascensions', target: 35 },
         reward: { type: 'essence', value: 1 },
       },
@@ -137,7 +137,7 @@ export const QUEST_CHAINS = [
       seed: 35,
       multiplier: 1.4,
       round: 5,
-      nameTemplate: (t) => `Upgrade the Forge ${t} Times`,
+      nameTemplate: (t) => `Reach forge level ${t}`,
       rewardCycle: [
         { type: 'tokens', value: 4 },
         { type: 'tokens', value: 5 },

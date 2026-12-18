@@ -6,7 +6,7 @@ export const SKILL_TREE = {
   warrior_base: {
     class: 'warrior',
     label: 'Iron Shield',
-    icon: '🛡',
+    icon: 'rightHand',
     costs: [2, 4, 6],
     maxLevel: 3,
     requires: [],
@@ -15,15 +15,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [35000, 28000, 22000][lvl - 1],
     desc: (lvl) =>
       [
-        'Immune to all damage for 5s • 🕐 35s',
-        'Immune to all damage for 7s • 🕐 28s',
-        'Immune 10s + reflect 15% damage • 🕐 22s',
+        'Immune to all damage for 5s. Cooldown 35s',
+        'Immune to all damage for 7s. Cooldown 28s',
+        'Immune 10s + reflect 15% damage. Cooldown 22s',
       ][lvl - 1],
   },
   warrior_s2l: {
     class: 'warrior',
     label: 'War Cry',
-    icon: '📣',
+    icon: 'crown',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['warrior_base'],
@@ -32,15 +32,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [25000, 20000, 15000][lvl - 1],
     desc: (lvl) =>
       [
-        'Attack speed +80% for 5s • 🕐 25s',
-        'Attack speed +80% for 8s • 🕐 20s',
-        'Attack speed +100% for 10s • 🕐 15s',
+        'Attack speed +80% for 5s. Cooldown 25s',
+        'Attack speed +80% for 8s. Cooldown 20s',
+        'Attack speed +100% for 10s. Cooldown 15s',
       ][lvl - 1],
   },
   warrior_s2r: {
     class: 'warrior',
     label: 'Shield Bash',
-    icon: '🪨',
+    icon: 'hammer',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['warrior_base'],
@@ -49,15 +49,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [18000, 15000, 12000][lvl - 1],
     desc: (lvl) =>
       [
-        'Next 2 attacks deal 3× damage • 🕐 18s',
-        'Next 3 attacks deal 3× damage • 🕐 15s',
-        'Next 4 attacks deal 4× damage • 🕐 12s',
+        'Next 2 attacks deal 3× damage. Cooldown 18s',
+        'Next 3 attacks deal 3× damage. Cooldown 15s',
+        'Next 4 attacks deal 4× damage. Cooldown 12s',
       ][lvl - 1],
   },
   warrior_s3l: {
     class: 'warrior',
     label: 'Berserker',
-    icon: '🔥',
+    icon: 'flame',
     costs: [6, 8, 10],
     maxLevel: 3,
     requires: ['warrior_s2l'],
@@ -66,15 +66,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [30000, 24000, 18000][lvl - 1],
     desc: (lvl) =>
       [
-        'Deal +50% damage for 8s • 🕐 30s',
-        'Deal +75% damage for 10s • 🕐 24s',
-        'Deal +100% damage for 12s • 🕐 18s',
+        'Deal +50% damage for 8s. Cooldown 30s',
+        'Deal +75% damage for 10s. Cooldown 24s',
+        'Deal +100% damage for 12s. Cooldown 18s',
       ][lvl - 1],
   },
   warrior_s3c: {
     class: 'warrior',
     label: 'Rallying Cry',
-    icon: '👑',
+    icon: 'heart',
     costs: [8, 10, 12],
     maxLevel: 3,
     requires: ['warrior_s2l', 'warrior_s2r'],
@@ -83,15 +83,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [40000, 32000, 25000][lvl - 1],
     desc: (lvl) =>
       [
-        'Restore 20% of max HP • 🕐 40s',
-        'Restore 35% of max HP • 🕐 32s',
-        'Restore 50% of max HP • 🕐 25s',
+        'Restore 20% of max HP. Cooldown 40s',
+        'Restore 35% of max HP. Cooldown 32s',
+        'Restore 50% of max HP. Cooldown 25s',
       ][lvl - 1],
   },
   warrior_s3r: {
     class: 'warrior',
     label: 'Iron Wall',
-    icon: '🏰',
+    icon: 'bodyArmor',
     costs: [6, 8, 10],
     maxLevel: 3,
     requires: ['warrior_s2r'],
@@ -100,9 +100,9 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [25000, 20000, 16000][lvl - 1],
     desc: (lvl) =>
       [
-        'Block the next 2 incoming hits • 🕐 25s',
-        'Block the next 3 incoming hits • 🕐 20s',
-        'Block the next 5 incoming hits • 🕐 16s',
+        'Block the next 2 incoming hits. Cooldown 25s',
+        'Block the next 3 incoming hits. Cooldown 20s',
+        'Block the next 5 incoming hits. Cooldown 16s',
       ][lvl - 1],
   },
 
@@ -110,7 +110,7 @@ export const SKILL_TREE = {
   rogue_base: {
     class: 'rogue',
     label: 'Shadowstrike',
-    icon: '🗡',
+    icon: 'daggers',
     costs: [2, 4, 6],
     maxLevel: 3,
     requires: [],
@@ -119,15 +119,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [30000, 25000, 20000][lvl - 1],
     desc: (lvl) =>
       [
-        'Next 2 attacks deal 2.5× damage • 🕐 30s',
-        'Next 3 attacks deal 3× damage • 🕐 25s',
-        'Next 4 attacks deal 4× damage • 🕐 20s',
+        'Next 2 attacks deal 2.5× damage. Cooldown 30s',
+        'Next 3 attacks deal 3× damage. Cooldown 25s',
+        'Next 4 attacks deal 4× damage. Cooldown 20s',
       ][lvl - 1],
   },
   rogue_s2l: {
     class: 'rogue',
     label: 'Battle Frenzy',
-    icon: '⚡',
+    icon: 'boots',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['rogue_base'],
@@ -136,15 +136,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [25000, 20000, 15000][lvl - 1],
     desc: (lvl) =>
       [
-        'Attack speed +60% for 5s • 🕐 25s',
-        'Attack speed +80% for 7s • 🕐 20s',
-        'Attack speed +100% for 10s • 🕐 15s',
+        'Attack speed +60% for 5s. Cooldown 25s',
+        'Attack speed +80% for 7s. Cooldown 20s',
+        'Attack speed +100% for 10s. Cooldown 15s',
       ][lvl - 1],
   },
   rogue_s2r: {
     class: 'rogue',
     label: 'Marked for Death',
-    icon: '💀',
+    icon: 'skull',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['rogue_base'],
@@ -153,15 +153,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [20000, 18000, 15000][lvl - 1],
     desc: (lvl) =>
       [
-        'Next 2 attacks deal 5× damage • 🕐 20s',
-        'Next 3 attacks deal 7× damage • 🕐 18s',
-        'Next 4 attacks deal 10× damage • 🕐 15s',
+        'Next 2 attacks deal 5× damage. Cooldown 20s',
+        'Next 3 attacks deal 7× damage. Cooldown 18s',
+        'Next 4 attacks deal 10× damage. Cooldown 15s',
       ][lvl - 1],
   },
   rogue_s3l: {
     class: 'rogue',
     label: 'Shadow Barrier',
-    icon: '🛡',
+    icon: 'rightHand',
     costs: [4, 6, 9],
     maxLevel: 3,
     requires: ['rogue_s2l'],
@@ -170,15 +170,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [35000, 28000, 22000][lvl - 1],
     desc: (lvl) =>
       [
-        'Absorb up to 30 damage for 6s • 🕐 35s',
-        'Absorb up to 60 damage for 9s • 🕐 28s',
-        'Absorb up to 100 damage for 12s • 🕐 22s',
+        'Absorb up to 30 damage for 6s. Cooldown 35s',
+        'Absorb up to 60 damage for 9s. Cooldown 28s',
+        'Absorb up to 100 damage for 12s. Cooldown 22s',
       ][lvl - 1],
   },
   rogue_s3c: {
     class: 'rogue',
     label: 'Killing Frenzy',
-    icon: '🌀',
+    icon: 'emberblade',
     costs: [4, 6, 10],
     maxLevel: 3,
     requires: ['rogue_s2l', 'rogue_s2r'],
@@ -187,15 +187,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [40000, 32000, 25000][lvl - 1],
     desc: (lvl) =>
       [
-        'Next kill within 10s restores 1 Shadowstrike charge • 🕐 40s',
-        'Next kill within 10s restores 2 charges • 🕐 32s',
-        'Next kill within 10s restores all charges • 🕐 25s',
+        'Next kill within 10s restores 1 Shadowstrike charge. Cooldown 40s',
+        'Next kill within 10s restores 2 charges. Cooldown 32s',
+        'Next kill within 10s restores all charges. Cooldown 25s',
       ][lvl - 1],
   },
   rogue_s3r: {
     class: 'rogue',
     label: "Reaper's Touch",
-    icon: '🌙',
+    icon: 'crown',
     costs: [4, 6, 9],
     maxLevel: 3,
     requires: ['rogue_s2r'],
@@ -204,9 +204,9 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [30000, 25000, 20000][lvl - 1],
     desc: (lvl) =>
       [
-        'Crit chance +30%, crit deals 4× damage for 6s • 🕐 30s',
-        'Crit chance +50%, crit deals 5× damage for 8s • 🕐 25s',
-        'Crit chance +70%, crit deals 6× damage for 10s • 🕐 20s',
+        'Crit chance +30%, crit deals 4× damage for 6s. Cooldown 30s',
+        'Crit chance +50%, crit deals 5× damage for 8s. Cooldown 25s',
+        'Crit chance +70%, crit deals 6× damage for 10s. Cooldown 20s',
       ][lvl - 1],
   },
 
@@ -214,7 +214,7 @@ export const SKILL_TREE = {
   dk_base: {
     class: 'deathknight',
     label: 'Army of the Dead',
-    icon: '☠',
+    icon: 'skull',
     costs: [2, 4, 6],
     maxLevel: 3,
     requires: [],
@@ -223,15 +223,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [55000, 45000, 35000][lvl - 1],
     desc: (lvl) =>
       [
-        'Raise 3 skeletons, each deals 30% of your damage • 🕐 55s',
-        'Raise 4 skeletons, each deals 35% of your damage • 🕐 45s',
-        'Raise 5 skeletons, each deals 40% of your damage • 🕐 35s',
+        'Raise 3 skeletons, each deals 30% of your damage. Cooldown 55s',
+        'Raise 4 skeletons, each deals 35% of your damage. Cooldown 45s',
+        'Raise 5 skeletons, each deals 40% of your damage. Cooldown 35s',
       ][lvl - 1],
   },
   dk_s2l: {
     class: 'deathknight',
     label: 'Soul Drain',
-    icon: '🌑',
+    icon: 'essence',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['dk_base'],
@@ -240,15 +240,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [18000, 14000, 10000][lvl - 1],
     desc: (lvl) =>
       [
-        "Deal 15% of enemy's current HP as damage • 🕐 18s",
-        "Deal 25% of enemy's current HP as damage • 🕐 14s",
-        "Deal 40% of enemy's current HP as damage • 🕐 10s",
+        "Deal 15% of enemy's current HP as damage. Cooldown 18s",
+        "Deal 25% of enemy's current HP as damage. Cooldown 14s",
+        "Deal 40% of enemy's current HP as damage. Cooldown 10s",
       ][lvl - 1],
   },
   dk_s2r: {
     class: 'deathknight',
     label: 'Bone Armor',
-    icon: '🦴',
+    icon: 'bodyArmor',
     costs: [3, 5, 8],
     maxLevel: 3,
     requires: ['dk_base'],
@@ -257,15 +257,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [25000, 20000, 15000][lvl - 1],
     desc: (lvl) =>
       [
-        'Absorb up to 40 damage for 8s • 🕐 25s',
-        'Absorb up to 80 damage for 10s • 🕐 20s',
-        'Absorb up to 150 damage for 12s • 🕐 15s',
+        'Absorb up to 40 damage for 8s. Cooldown 25s',
+        'Absorb up to 80 damage for 10s. Cooldown 20s',
+        'Absorb up to 150 damage for 12s. Cooldown 15s',
       ][lvl - 1],
   },
   dk_s3l: {
     class: 'deathknight',
     label: 'Death Grip',
-    icon: '🔮',
+    icon: 'ring',
     costs: [6, 8, 10],
     maxLevel: 3,
     requires: ['dk_s2l'],
@@ -274,15 +274,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [28000, 22000, 16000][lvl - 1],
     desc: (lvl) =>
       [
-        'Heal 20% of damage dealt for 8s • 🕐 28s',
-        'Heal 35% of damage dealt for 10s • 🕐 22s',
-        'Heal 50% of damage dealt for 12s • 🕐 16s',
+        'Heal 20% of damage dealt for 8s. Cooldown 28s',
+        'Heal 35% of damage dealt for 10s. Cooldown 22s',
+        'Heal 50% of damage dealt for 12s. Cooldown 16s',
       ][lvl - 1],
   },
   dk_s3c: {
     class: 'deathknight',
     label: 'Lich Form',
-    icon: '👑',
+    icon: 'crown',
     costs: [8, 10, 12],
     maxLevel: 3,
     requires: ['dk_s2l', 'dk_s2r'],
@@ -291,15 +291,15 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [40000, 32000, 25000][lvl - 1],
     desc: (lvl) =>
       [
-        'Deal +50% damage for 8s • 🕐 40s',
-        'Deal +75% damage for 10s • 🕐 32s',
-        'Deal +100% damage for 12s • 🕐 25s',
+        'Deal +50% damage for 8s. Cooldown 40s',
+        'Deal +75% damage for 10s. Cooldown 32s',
+        'Deal +100% damage for 12s. Cooldown 25s',
       ][lvl - 1],
   },
   dk_s3r: {
     class: 'deathknight',
     label: 'Plague Aura',
-    icon: '🏯',
+    icon: 'flame',
     costs: [6, 8, 10],
     maxLevel: 3,
     requires: ['dk_s2r'],
@@ -308,9 +308,9 @@ export const SKILL_TREE = {
     cooldown: (lvl) => [28000, 22000, 16000][lvl - 1],
     desc: (lvl) =>
       [
-        'Skeleton damage +60% for 10s • 🕐 28s',
-        'Skeleton damage +100% for 12s • 🕐 22s',
-        'Skeleton damage +150% for 15s • 🕐 16s',
+        'Skeleton damage +60% for 10s. Cooldown 28s',
+        'Skeleton damage +100% for 12s. Cooldown 22s',
+        'Skeleton damage +150% for 15s. Cooldown 16s',
       ][lvl - 1],
   },
 }

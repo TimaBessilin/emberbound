@@ -3,33 +3,14 @@ import { tokenTreeManager } from '../core/tokenTreeManager.js'
 import { hero } from './hero.js'
 import { speedManager } from '../core/speedManager.js'
 import { heroLevelManager } from '../core/heroLevelManager.js'
+import { classManager } from '../core/classManager.js'
 import { EventEmitter } from '../core/eventEmitter.js'
-import { BALANCE } from '../core/balance.js'
+import { BALANCE, bossStats } from '../core/balance.js'
 import { getTierForWave, TIER_ORDER } from '../items/itemData.js'
+import { equipmentManager } from '../items/equipmentManager.js'
 
-const ATTACK_INTERVAL_MS = 2000
-
-const ENEMY_SPRITES = ['👹', '💀', '🧟', '👾', '🐉', '👿', '🦂', '🕷']
-const ENEMY_NAMES = [
-  'Goblin',
-  'Skeleton',
-  'Zombie',
-  'Alien',
-  'Dragon',
-  'Demon',
-  'Scorpion',
-  'Spider',
-]
-
-const BOSS_SPRITES = ['👺', '🦹', '🧌', '🐲', '💀', '🐉']
-const BOSS_NAMES = [
-  'Goblin King',
-  'Dark Knight',
-  'Stone Troll',
-  'Wyvern',
-  'Death Lord',
-  'Ancient Dragon',
-]
+const ENEMY_NAMES = ['Goblin', 'Skeleton', 'Zombie', 'Bat', 'Dragon', 'Demon', 'Scorpion', 'Spider']
+const BOSS_NAMES = ['Goblin King', 'Dark Knight', 'Stone Troll', 'Wyvern', 'Death Lord', 'Ancient Dragon']
 
 export const AFFIXES = [
   { id: 'armored', label: 'Armored', color: '#aaaaff', desc: 'HP ×1.75' },
@@ -48,6 +29,7 @@ function affixChance(wave) {
 class Enemy extends EventEmitter {
   constructor() {
     super()
+    this.wave = 1
     this.hp = 0
     this.maxHp = 0
     this.attack = 0
@@ -57,202 +39,213 @@ class Enemy extends EventEmitter {
     this.affix = null
     this._timer = null
     this._regenTimer = null
+    this._burns = new Set()
+    this._generation = 0
+
+    hero.on('death', () => {
+      if (!this.isBoss) return
+      const wave = this.wave
+      this._farm(wave)
+      gameManager.emit('bossFailed', wave)
+    })
+    gameManager.on('equipChanged', () => {
+      if (!this._timer || this._attackDelay === this.attackInterval) return
+      // Equipping or removing a hammer shouldn't cancel a nearly landed blow.
+      const fraction = Math.max(0, (this._due - Date.now()) / this.attackInterval)
+      this._startAttackLoop(fraction)
+    })
   }
 
-  _baseStats(wave) {
-    return {
-      hp: Math.round(BALANCE.ENEMY_HP_BASE * Math.pow(BALANCE.ENEMY_HP_EXP, wave - 1)),
-      atk: Math.round(BALANCE.ENEMY_ATK_BASE * Math.pow(BALANCE.ENEMY_ATK_EXP, wave - 1)),
-    }
-  }
-
-  spawnForWave(wave) {
-    this.isBoss = false
-    this.affix = null
-    const { hp: baseHp, atk: baseAtk } = this._baseStats(wave)
-    if (Math.random() < affixChance(wave)) {
-      const a = AFFIXES[Math.floor(Math.random() * AFFIXES.length)]
-      this.affix = a
-      if (a.id === 'armored') {
-        this.maxHp = Math.round(baseHp * 1.75)
-        this.attack = baseAtk
-      } else if (a.id === 'enraged') {
-        this.maxHp = baseHp
-        this.attack = Math.round(baseAtk * 1.5)
-      } else {
-        this.maxHp = baseHp
-        this.attack = baseAtk
-      }
-    } else {
-      this.maxHp = baseHp
-      this.attack = baseAtk
-    }
-    this.hp = this.maxHp
-    this.emit('hpChanged', this.hp, this.maxHp)
-    this._startAttackLoop()
-    this._startRegenTick()
-    gameManager.fireEnemySpawned()
-  }
-
-  spawnChest(wave) {
-    this._stopAttackLoop()
-    this._stopRegenTick()
-    this.isChest = true
-    this.isBoss = false
-    this.affix = null
-    this.maxHp = Math.round(this._baseStats(wave).hp * 0.5)
-    this.attack = 0
-    this.hp = this.maxHp
-    this.emit('hpChanged', this.hp, this.maxHp)
-    gameManager.fireEnemySpawned()
-  }
-
-  spawnBoss(wave) {
-    this._stopRegenTick()
-    this.isBoss = true
-    this.affix = null
-    const { hp: baseHp, atk: baseAtk } = this._baseStats(wave)
-    this.maxHp = Math.round(baseHp * BALANCE.BOSS_HP_MULT)
-    this.attack = Math.round(baseAtk * BALANCE.BOSS_ATK_MULT)
-    this.hp = this.maxHp
-    this.emit('hpChanged', this.hp, this.maxHp)
-    gameManager.fireEnemySpawned()
-    this._startAttackLoop()
-  }
-
-  retryWave() {
-    this.spawnForWave(gameManager.wave)
-  }
-
-  travelToWave(wave) {
-    this._stopAttackLoop()
-    this._stopRegenTick()
-    this.isChest = false
-    this.affix = null
-    gameManager.setWave(wave)
-    this._spawnNext()
-  }
-
-  takeDamage(amount) {
-    if (this.hp <= 0) return
-    this.hp = Math.max(0, this.hp - amount)
-    this.emit('hpChanged', this.hp, this.maxHp)
-    if (this.hp <= 0) this._die()
-  }
-
-  get sprite() {
-    if (this.isChest) return '📦'
-    if (this.isBoss) {
-      const bossIdx = Math.floor(gameManager.wave / 5) - 1
-      return BOSS_SPRITES[bossIdx % BOSS_SPRITES.length]
-    }
-    return ENEMY_SPRITES[(gameManager.wave - 1) % ENEMY_SPRITES.length]
+  start() {
+    hero.restore()
+    this.spawnNext()
   }
 
   get name() {
     if (this.isChest) return 'Treasure Chest'
-    if (this.isBoss) {
-      const bossIdx = Math.floor(gameManager.wave / 5) - 1
-      return BOSS_NAMES[bossIdx % BOSS_NAMES.length]
+    if (this.isBoss) return this.bossName
+    // The king's guards hold the first gate, including its repeatable farm.
+    if (this.wave === 4) return 'Goblin'
+    return ENEMY_NAMES[(this.wave - 1) % ENEMY_NAMES.length]
+  }
+
+  get bossName() {
+    return BOSS_NAMES[(Math.ceil(gameManager.wave / 5) - 1) % BOSS_NAMES.length]
+  }
+
+  _baseStats(wave) {
+    return {
+      hp: Math.round(BALANCE.ENEMY_HP_BASE * BALANCE.ENEMY_HP_EXP ** (wave - 1)),
+      atk: Math.round(BALANCE.ENEMY_ATK_BASE * BALANCE.ENEMY_ATK_EXP ** (wave - 1)),
     }
-    return ENEMY_NAMES[(gameManager.wave - 1) % ENEMY_NAMES.length]
+  }
+
+  _spawn(wave, kind, stats, affix = null) {
+    this._stop()
+    this.wave = wave
+    this.isBoss = kind === 'boss'
+    this.isChest = kind === 'chest'
+    this.affix = affix
+    this.maxHp = Math.round(stats.hp * (affix?.id === 'armored' ? 1.75 : 1))
+    this.attack = Math.round(stats.atk * (affix?.id === 'enraged' ? 1.5 : 1))
+    this.hp = this.maxHp
+    if (!this.isChest) this._startAttackLoop()
+    this._startRegenTick()
+    this.emit('hpChanged', this.hp, this.maxHp)
+    gameManager.fireEnemySpawned()
+  }
+
+  spawnForWave(wave) {
+    const affix = Math.random() < affixChance(wave) ? AFFIXES[Math.floor(Math.random() * AFFIXES.length)] : null
+    this._spawn(wave, 'enemy', this._baseStats(wave), affix)
+  }
+
+  spawnChest(wave) {
+    this._spawn(wave, 'chest', { hp: this._baseStats(wave).hp / 2, atk: 0 })
+  }
+
+  spawnBoss(wave) {
+    this._spawn(wave, 'boss', bossStats(wave))
+  }
+
+  _farm(wave) {
+    gameManager.enterFarmMode(wave)
+    this.spawnForWave(wave - 1)
+  }
+
+  // A first encounter starts immediately. A failed gate waits for a rematch
+  // even if the player visited a different region and returned on foot.
+  spawnNext() {
+    const wave = gameManager.wave
+    const boss = gameManager.isBossWave(wave)
+    if (boss && gameManager.failedBosses.has(wave) && gameManager.retryWave !== wave) {
+      this._farm(wave)
+      return
+    }
+    if (gameManager.farmMode.active) gameManager.exitFarmMode()
+    if (boss) this.spawnBoss(wave)
+    else this.spawnForWave(wave)
+  }
+
+  challengeBoss() {
+    const { active, bossWave } = gameManager.farmMode
+    if (!active || bossWave !== gameManager.wave || this.isChest || this.isBoss) return false
+    gameManager.retryWave = bossWave
+    this.start()
+    return true
+  }
+
+  travelToWave(wave) {
+    if (this.isBoss || this.isChest || !Number.isInteger(wave) || wave < 1 || wave > gameManager.maxWave)
+      return false
+    gameManager.setWave(wave)
+    this.start()
+    return true
+  }
+
+  ignite(amount) {
+    const timer = setTimeout(() => {
+      this._burns.delete(timer)
+      this.takeDamage(amount, 'burn')
+    }, Math.round(600 / speedManager.multiplier))
+    this._burns.add(timer)
+  }
+
+  takeDamage(amount, kind = 'normal') {
+    if (this.hp <= 0) return
+    this.hp = Math.max(0, this.hp - amount)
+    gameManager.emit('combatHit', { side: 'enemy', amount, kind })
+    this.emit('hpChanged', this.hp, this.maxHp)
+    if (this.hp <= 0) this._die()
   }
 
   _die() {
-    this._stopAttackLoop()
-    this._stopRegenTick()
+    this._stop()
+    hero.restore()
+    if (this.isChest) {
+      // Stay at zero HP (no attacks or travel) until the lock is resolved.
+      gameManager.fireChestKilled(this.wave)
+      return
+    }
+
+    const base = 1 + Math.floor((this.wave - 1) / 5)
+    const bonus = this.affix && !gameManager.farmMode.active ? Math.ceil(base * 0.5) : 0
+    const reward = this.isBoss ? base * 3 : base + bonus
+    const collected = gameManager.addScraps(reward)
+    gameManager.fireEnemyKilled(collected)
+    heroLevelManager.addXp(reward)
+
     if (this.isBoss) {
-      gameManager.exitFarmMode()
-      const zoneRank = TIER_ORDER.indexOf(getTierForWave(gameManager.wave))
-      const baseEssence = BALANCE.ESSENCE_PER_BOSS_BY_ZONE_RANK[zoneRank]
-      const bonusPct = tokenTreeManager.getEssenceBonusPct()
-      gameManager.addEssence(Math.round(baseEssence * (1 + bonusPct / 100)))
-      const reward = (1 + Math.floor((gameManager.wave - 1) / 5)) * 3
-      gameManager.fireEnemyKilled(reward)
-      heroLevelManager.addXp(reward)
-      gameManager.nextWave()
-      gameManager.addScraps(reward)
-      hero.restore()
-      this._spawnNext()
-    } else if (this.isChest) {
-      this.isChest = false
-      hero.restore()
-      gameManager.fireChestKilled(gameManager.wave)
-      // lockpickPanel takes over; it will call nextWave + spawnNext on resolve
-    } else if (gameManager.farmMode.active) {
-      const farmWave = gameManager.farmMode.bossWave - 1
-      const reward = 1 + Math.floor((farmWave - 1) / 5)
-      gameManager.fireEnemyKilled(reward)
-      heroLevelManager.addXp(reward)
-      gameManager.addScraps(reward)
-      if (gameManager.forgeLevel >= 10 && Math.random() < 0.05) gameManager.addLockpicks(1)
-      hero.restore()
-      this.spawnForWave(farmWave)
+      gameManager.failedBosses.delete(this.wave)
+      gameManager.retryWave = 0
+      const rank = TIER_ORDER.indexOf(getTierForWave(this.wave))
+      const amount = BALANCE.ESSENCE_PER_BOSS_BY_ZONE_RANK[rank]
+      const essence = Math.round(amount * (1 + tokenTreeManager.getEssenceBonusPct() / 100))
+      gameManager.addEssence(essence)
+      gameManager.emit('bossDefeated', this.wave, essence)
     } else {
-      const baseReward = 1 + Math.floor((gameManager.wave - 1) / 5)
-      const eliteBonus = this.affix ? Math.ceil(baseReward * 0.5) : 0
-      const reward = baseReward + eliteBonus
-      gameManager.fireEnemyKilled(reward)
-      heroLevelManager.addXp(reward)
-      const spawnChest = gameManager.forgeLevel >= 10 && Math.random() < 0.15
-      gameManager.addScraps(reward)
-      if (gameManager.forgeLevel >= 10 && Math.random() < 0.05) gameManager.addLockpicks(1)
-      hero.restore()
-      if (spawnChest) {
-        this.spawnChest(gameManager.wave)
-      } else {
-        gameManager.nextWave()
-        this._spawnNext()
+      const chestsUnlocked = gameManager.forgeLevel >= 10
+      if (chestsUnlocked && Math.random() < 0.05) gameManager.addLockpicks(1)
+      if (gameManager.farmMode.active) {
+        this.spawnForWave(this.wave)
+        return
+      }
+      if (chestsUnlocked && Math.random() < 0.15) {
+        this.spawnChest(this.wave)
+        return
       }
     }
+
+    gameManager.nextWave()
+    this.spawnNext()
   }
 
-  spawnNext() {
-    this._spawnNext()
+  get _attackDelay() {
+    const base = this.affix?.id === 'swift' ? 1600 : 2000
+    const slow = equipmentManager.hasUnique('hammer') ? 1.4 : 1
+    return Math.max(10, Math.round((base * slow) / speedManager.multiplier))
   }
 
-  _spawnNext() {
-    if (gameManager.isBossWave(gameManager.wave)) {
-      this.spawnBoss(gameManager.wave)
-    } else {
-      this.spawnForWave(gameManager.wave)
-    }
-  }
-
-  _startAttackLoop() {
+  _startAttackLoop(fraction = 1) {
     this._stopAttackLoop()
-    const baseInterval =
-      this.affix?.id === 'swift' ? Math.max(400, ATTACK_INTERVAL_MS - 400) : ATTACK_INTERVAL_MS
-    this.attackInterval = Math.max(50, Math.round(baseInterval / speedManager.multiplier))
-    this._timer = setInterval(() => {
-      hero.takeDamage(this.attack)
-    }, this.attackInterval)
+    if (this.isChest || this.hp <= 0) return
+    this.attackInterval = this._attackDelay
+    const delay = Math.round(fraction * this.attackInterval)
+    this._due = Date.now() + delay
+    const generation = this._generation
+    this._timer = setTimeout(() => {
+      this._timer = null
+      const shield = classManager.getShieldReflectRatio()
+      const taken = hero.takeDamage(this.attack)
+      if (generation !== this._generation) return
+      const thorns = taken > 0 && equipmentManager.hasUnique('thornmail') ? 0.6 : 0
+      const reflect = Math.round(this.attack * (thorns + shield))
+      if (reflect > 0) this.takeDamage(reflect, 'reflect')
+      if (generation === this._generation) this._startAttackLoop()
+    }, delay)
   }
 
   _stopAttackLoop() {
-    if (this._timer) {
-      clearInterval(this._timer)
-      this._timer = null
-    }
+    clearTimeout(this._timer)
+    this._timer = null
   }
 
   _startRegenTick() {
-    this._stopRegenTick()
+    clearInterval(this._regenTimer)
     if (this.affix?.id !== 'regenerating') return
-    const interval = Math.max(50, Math.round(1000 / speedManager.multiplier))
     this._regenTimer = setInterval(() => {
-      if (this.hp > 0 && this.hp < this.maxHp) {
-        this.hp = Math.min(this.maxHp, this.hp + Math.max(1, Math.round(this.maxHp * 0.01)))
-        this.emit('hpChanged', this.hp, this.maxHp)
-      }
-    }, interval)
+      if (this.hp <= 0 || this.hp === this.maxHp) return
+      this.hp = Math.min(this.maxHp, this.hp + Math.max(1, Math.round(this.maxHp * 0.01)))
+      this.emit('hpChanged', this.hp, this.maxHp)
+    }, Math.round(1000 / speedManager.multiplier))
   }
 
-  _stopRegenTick() {
-    if (this._regenTimer) {
-      clearInterval(this._regenTimer)
-      this._regenTimer = null
-    }
+  _stop() {
+    this._generation++
+    this._stopAttackLoop()
+    clearInterval(this._regenTimer)
+    for (const timer of this._burns) clearTimeout(timer)
+    this._burns.clear()
   }
 }
 

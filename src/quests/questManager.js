@@ -117,7 +117,7 @@ class QuestManager extends EventEmitter {
   }
 
   _getProgress(condition) {
-    if (condition.type === 'wave') return gameManager.wave
+    if (condition.type === 'wave') return gameManager.maxWave
     if (condition.type === 'kills') return this._kills
     if (condition.type === 'forges') return this._forges
     if (condition.type === 'ascensions') return gameManager.forgeLevel

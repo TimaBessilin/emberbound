@@ -12,8 +12,8 @@ const SKELETON_ATTACK_INTERVAL = 2000
 export const CLASS_DEFS = {
   warrior: {
     name: 'Warrior',
-    icon: '🛡',
-    abilityIcon: '🛡',
+    icon: 'rightHand',
+    abilityIcon: 'rightHand',
     hpBonus: 15,
     defenseBonus: 2,
     damageMultiplier: 1.0,
@@ -26,8 +26,8 @@ export const CLASS_DEFS = {
   },
   rogue: {
     name: 'Rogue',
-    icon: '🗡',
-    abilityIcon: '🗡',
+    icon: 'daggers',
+    abilityIcon: 'daggers',
     hpBonus: 0,
     defenseBonus: 0,
     damageMultiplier: 1.1,
@@ -36,17 +36,17 @@ export const CLASS_DEFS = {
     abilityName: 'Shadowstrike',
     abilityCooldown: 30000,
     abilityDuration: 0,
-    abilityCharges: 3,
+    abilityCharges: 2,
     critChance: 0.2,
     critMultiplier: 2.5,
-    abilityMultiplier: 3.0,
+    abilityMultiplier: 2.5,
     passive: 'Critical Strike — 20% chance to deal 2.5× damage',
-    active: 'Shadowstrike — next 3 attacks deal 3× crit damage (30s cooldown)',
+    active: 'Shadowstrike — next 2 attacks deal 2.5× damage (30s cooldown)',
   },
   deathknight: {
     name: 'Death Knight',
-    icon: '💀',
-    abilityIcon: '💀',
+    icon: 'skull',
+    abilityIcon: 'skull',
     hpBonus: -10,
     defenseBonus: 0,
     damageMultiplier: 1.25,
@@ -133,11 +133,12 @@ class ClassManager extends EventEmitter {
   // --- class selection ---
 
   selectClass(id) {
-    if (id !== null && !CLASS_DEFS[id]) return
+    if (id === this.selectedClass || (id !== null && !CLASS_DEFS[id])) return
     if (id !== null && !equipmentManager.isSetComplete(CLASS_ARMOR_TYPE[id])) return
     this._reset()
     this.selectedClass = id
     if (id) skillTreeManager.autoInitBase(id)
+    equipmentManager.recalculateBonuses()
     this.emit('classChanged')
   }
 
@@ -145,6 +146,7 @@ class ClassManager extends EventEmitter {
     if (this.selectedClass === null) return
     this._reset()
     this.selectedClass = null
+    equipmentManager.recalculateBonuses()
     this.emit('classChanged')
   }
 
@@ -159,7 +161,6 @@ class ClassManager extends EventEmitter {
     this._berserkerUntil = 0
     this._berserkerLevel = 0
     this._ironWallCharges = 0
-    this._skillCooldowns.clear()
     this._shadowstrikeCharges = 0
     this._shadowstrikeMult = 2.5
     this._frenzyUntil = 0
@@ -208,10 +209,7 @@ class ClassManager extends EventEmitter {
     return base * berserker * lichForm
   }
   getAttackSpeedBonus() {
-    const base = this._def?.attackSpeedBonus ?? 0
-    const warCry =
-      this._warCryUntil > Date.now() ? ([800, 800, 1000][this._warCryLevel - 1] ?? 800) : 0
-    return base + warCry
+    return this._def?.attackSpeedBonus ?? 0
   }
 
   // --- combat hooks ---
@@ -221,7 +219,7 @@ class ClassManager extends EventEmitter {
   }
 
   checkShieldBlock() {
-    if (this._shieldActive) return true
+    if (this.isShieldActive) return true
     if (this._ironWallCharges > 0) {
       this._ironWallCharges--
       this.emit('classChanged')
@@ -256,16 +254,16 @@ class ClassManager extends EventEmitter {
       this.emit('classChanged')
       return this._shadowstrikeMult
     }
-    const now = Date.now()
-    const reaperActive = this._reaperUntil > now && this._reaperLevel > 0
-    const critChance = def.critChance + (reaperActive ? [0.3, 0.5, 0.7][this._reaperLevel - 1] : 0)
+    const reaperActive = this._reaperUntil > Date.now() && this._reaperLevel > 0
+    const critChance = this.getCritChance()
     const critMult = reaperActive ? [4, 5, 6][this._reaperLevel - 1] : def.critMultiplier
     if (Math.random() < critChance) return critMult
     return 1.0
   }
 
   getCritChance() {
-    return CLASS_DEFS[this.selectedClass]?.critChance ?? 0
+    const reaper = this._reaperUntil > Date.now() ? [0.3, 0.5, 0.7][this._reaperLevel - 1] : 0
+    return (this._def?.critChance ?? 0) + reaper
   }
 
   getSelectedClass() {
@@ -289,31 +287,16 @@ class ClassManager extends EventEmitter {
     return Math.max(0, this._abilityCooldownEnd - Date.now())
   }
 
+  get baseSkill() {
+    return { rogue: 'rogue_base', warrior: 'warrior_base', deathknight: 'dk_base' }[this.selectedClass]
+  }
+
   getEffectiveCooldown() {
-    const def = this._def
-    if (!def) return 0
-    return Math.max(
-      5000,
-      def.abilityCooldown - skillTreeManager.getCooldownReduction(this.selectedClass)
-    )
+    const level = skillTreeManager.getLevel(this.baseSkill)
+    return level ? SKILL_TREE[this.baseSkill].cooldown(level) : 0
   }
 
   getRealCooldown() {
-    if (this.selectedClass === 'rogue') {
-      const lvl = skillTreeManager.getLevel('rogue_base')
-      if (lvl === 0) return 0
-      return SKILL_TREE['rogue_base'].cooldown(lvl) / speedManager.multiplier
-    }
-    if (this.selectedClass === 'warrior') {
-      const lvl = skillTreeManager.getLevel('warrior_base')
-      if (lvl === 0) return 0
-      return SKILL_TREE['warrior_base'].cooldown(lvl) / speedManager.multiplier
-    }
-    if (this.selectedClass === 'deathknight') {
-      const lvl = skillTreeManager.getLevel('dk_base')
-      if (lvl === 0) return 0
-      return SKILL_TREE['dk_base'].cooldown(lvl) / speedManager.multiplier
-    }
     return this.getEffectiveCooldown() / speedManager.multiplier
   }
 
@@ -350,10 +333,12 @@ class ClassManager extends EventEmitter {
     const lvl = skillTreeManager.getLevel(nodeId)
     if (lvl === 0) return false
     const nodeDef = SKILL_TREE[nodeId]
-    if (!nodeDef?.cooldown) return false
+    if (nodeDef?.class !== this.selectedClass || !nodeDef?.cooldown) return false
+    if (this.getSkillCooldownRemaining(nodeId) > 0) return false
     const cd = nodeDef.cooldown(lvl) / speedManager.multiplier
     this._skillCooldowns.set(nodeId, Date.now() + cd)
     this._fireSkillEffect(nodeId, lvl)
+    this.emit('abilityActivated', this.selectedClass, nodeId)
     this.emit('classChanged')
     return true
   }
@@ -418,7 +403,7 @@ class ClassManager extends EventEmitter {
   }
 
   activateAbility() {
-    return false
+    return this.activateSkill(this.baseSkill)
   }
 
   _activateShield(lvl) {
@@ -527,6 +512,7 @@ class ClassManager extends EventEmitter {
   }
 
   getBattleFrenzyMultiplier() {
+    if (this._warCryUntil > Date.now()) return [1.8, 1.8, 2][this._warCryLevel - 1]
     if (!this._frenzyUntil || Date.now() > this._frenzyUntil) return 1
     return 1 + ([0.6, 0.8, 1.0][this._frenzyLevel - 1] ?? 0.6)
   }
@@ -556,7 +542,7 @@ class ClassManager extends EventEmitter {
   }
 
   getShieldReflectRatio() {
-    return this._shieldActive ? skillTreeManager.getWarriorReflectRatio() : 0
+    return this.isShieldActive ? skillTreeManager.getWarriorReflectRatio() : 0
   }
 
   // --- skeleton mechanics ---
@@ -621,7 +607,7 @@ class ClassManager extends EventEmitter {
       const dmg = Math.max(1, Math.round(baseDmg * baseRatio * this.getPlagueAuraMult()))
       this._enemy.takeDamage(dmg)
       this.emit('skeletonAttack', slotIndex)
-    }, SKELETON_ATTACK_INTERVAL)
+    }, Math.round(SKELETON_ATTACK_INTERVAL / speedManager.multiplier))
     this._skeletonIntervals.push(handle)
     this._skeletonCount++
     this.emit('classChanged')
@@ -638,16 +624,24 @@ class ClassManager extends EventEmitter {
   // --- persistence ---
 
   getSerializableState() {
-    return { selectedClass: this.selectedClass }
+    return {
+      selectedClass: this.selectedClass,
+      cooldowns: Object.fromEntries(this._skillCooldowns),
+    }
   }
 
   loadState(data) {
     if (!data) return
+    this._skillCooldowns.clear()
+    for (const [id, end] of Object.entries(data.cooldowns ?? {})) {
+      if (SKILL_TREE[id] && Number.isFinite(end) && end > Date.now()) this._skillCooldowns.set(id, end)
+    }
     const saved = data.selectedClass
     if (saved === null || (typeof saved === 'string' && CLASS_DEFS[saved])) {
       const valid = saved === null || equipmentManager.isSetComplete(CLASS_ARMOR_TYPE[saved])
       this.selectedClass = valid ? saved : null
       if (this.selectedClass) skillTreeManager.autoInitBase(this.selectedClass)
+      equipmentManager.recalculateBonuses()
     }
   }
 }

@@ -17,6 +17,9 @@ class GameManager extends EventEmitter {
     this.tokens = 0
     this.luckyForgeCharges = 0
     this.farmMode = { active: false, bossWave: 0 }
+    // A trip back to an earlier area must not silently retry a lost encounter.
+    this.failedBosses = new Set()
+    this.retryWave = 0
     this.lockpicks = 3
   }
 
@@ -54,13 +57,18 @@ class GameManager extends EventEmitter {
   }
 
   addScraps(n) {
-    this.scraps = Math.min(this.maxScraps, this.scraps + Math.floor(n))
+    const previous = this.scraps
+    this.scraps += Math.max(0, Math.min(this.maxScraps - previous, Math.floor(n)))
+    if (this.scraps === previous) return 0
+    const gain = this.scraps - previous
     this.emit('scrapsChanged', this.scraps)
+    return gain
   }
 
-  spendScrap() {
-    if (this.scraps <= 0) return false
-    this.scraps--
+  spendScrap(amount = 1) {
+    // A smaller bag stops new income. It must not confiscate saved scrap.
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > this.scraps) return false
+    this.scraps -= amount
     this.emit('scrapsChanged', this.scraps)
     return true
   }
@@ -70,6 +78,8 @@ class GameManager extends EventEmitter {
   }
 
   enterFarmMode(bossWave) {
+    this.retryWave = 0
+    this.failedBosses.add(bossWave)
     this.farmMode = { active: true, bossWave }
     this.emit('farmModeChanged', this.farmMode)
   }
@@ -80,6 +90,7 @@ class GameManager extends EventEmitter {
   }
 
   setWave(wave) {
+    this.retryWave = 0
     this.wave = wave
     this.emit('waveChanged', this.wave)
   }

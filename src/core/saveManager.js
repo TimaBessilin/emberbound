@@ -8,123 +8,167 @@ import { skillTreeManager } from './skillTreeManager.js'
 import { heroLevelManager } from './heroLevelManager.js'
 import { classManager } from './classManager.js'
 
-const SAVE_KEY = 'idleClicker_v1'
-let _debounceTimer = null
+import { itemBox } from '../items/itemBox.js'
+import { autoForgeSettings } from '../items/forgeService.js'
 
-function snapshot() {
-  return {
-    version: 1,
-    game: {
-      scraps: gameManager.scraps,
-      wave: gameManager.wave,
-      maxWave: gameManager.maxWave,
-      essence: gameManager.essence,
-      forgeLevel: gameManager.forgeLevel,
-      pityCounter: gameManager.pityCounter,
-      tokens: gameManager.tokens,
-      luckyForgeCharges: gameManager.luckyForgeCharges,
-      lockpicks: gameManager.lockpicks,
-      prngSeed: getPrngSeed(),
-    },
-    equipment: equipmentManager.getSerializableState(),
-    quests: questManager.getSerializableState(),
-    upgrades: upgradeManager.getSerializableState(),
-    tokenTree: tokenTreeManager.getSerializableState(),
-    skillTree: skillTreeManager.getSerializableState(),
-    heroLevel: heroLevelManager.getSerializableState(),
-    classData: classManager.getSerializableState(),
-  }
+const SAVE_KEY = 'emberbound.v1'
+export const journey = {
+  lesson: 0,
+  trophies: [],
+  auto: false,
+  autoOpen: true,
+  muted: true,
+  failed: 0,
+  pending: null,
+  lastVisit: Date.now(),
+  finished: false,
 }
+const systems = {
+  equipmentManager,
+  questManager,
+  upgradeManager,
+  tokenTreeManager,
+  skillTreeManager,
+  heroLevelManager,
+  classManager,
+  itemBox,
+}
+const numbers = [
+  'wave',
+  'maxWave',
+  'scraps',
+  'essence',
+  'tokens',
+  'forgeLevel',
+  'luckyForgeCharges',
+  'lockpicks',
+  'pityCounter',
+]
 
 function save() {
+  journey.lastVisit = Date.now()
+  const game = Object.fromEntries(numbers.map((k) => [k, gameManager[k]]))
+  game.failedBosses = [...gameManager.failedBosses]
+  const state = Object.fromEntries(
+    Object.entries(systems).map(([key, sys]) => [key, sys.getSerializableState()])
+  )
+  const filters = { ...autoForgeSettings, discardTiers: [...autoForgeSettings.discardTiers] }
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot()))
-  } catch (e) {
-    console.warn('[save] write failed:', e)
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ game, state, filters, journey, seed: getPrngSeed(), farm: gameManager.farmMode })
+    )
+  } catch {
+    document.body.classList.add('save-error')
   }
 }
-
-function scheduleSave() {
-  clearTimeout(_debounceTimer)
-  _debounceTimer = setTimeout(save, 300)
+function restoreBossProgress(data) {
+  // Earlier saves used "farm" for both an untouched gate and a defeat.
+  // Only a recorded loss means the player chose to wait for a rematch.
+  const { wave, maxWave } = gameManager
+  const losses = Array.isArray(data.game.failedBosses)
+    ? data.game.failedBosses
+    : [data.journey?.failed]
+  gameManager.failedBosses.clear()
+  for (const n of losses) {
+    if (Number.isSafeInteger(n) && n > 0 && n <= maxWave && gameManager.isBossWave(n))
+      gameManager.failedBosses.add(n)
+  }
+  const failed = gameManager.failedBosses.has(wave)
+  // If this wave has a loss but farming stopped, the player had pressed
+  // Rematch. Restart both fighters at full health, without paying out a win.
+  gameManager.retryWave = failed && data.farm?.active === false ? wave : 0
+  if (failed && !gameManager.retryWave) gameManager.enterFarmMode(wave)
+  else if (gameManager.farmMode.active) gameManager.exitFarmMode()
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY)
     if (!raw) return
-
     const data = JSON.parse(raw)
-    if (!data || data.version !== 1) return
-
-    const g = data.game
-    if (typeof g.scraps === 'number') gameManager.scraps = g.scraps
-    if (typeof g.wave === 'number') gameManager.wave = g.wave
-    if (typeof g.essence === 'number') gameManager.essence = g.essence
-    if (typeof g.tokens === 'number') gameManager.tokens = g.tokens
-    if (typeof g.luckyForgeCharges === 'number') gameManager.luckyForgeCharges = g.luckyForgeCharges
-    if (typeof g.lockpicks === 'number') gameManager.lockpicks = g.lockpicks
-    if (typeof g.prngSeed === 'number') seedPrng(g.prngSeed)
-    gameManager.maxWave = typeof g.maxWave === 'number' ? g.maxWave : gameManager.wave
-    gameManager.forgeLevel = typeof g.forgeLevel === 'number' ? g.forgeLevel : 1
-    gameManager.pityCounter = typeof g.pityCounter === 'number' ? g.pityCounter : 0
-
-    equipmentManager.loadState(data.equipment)
-
-    if (data.quests) {
-      questManager.loadState(data.quests)
-    }
-
-    if (data.upgrades) {
-      upgradeManager.loadState(data.upgrades)
-    }
-
-    if (data.heroLevel) {
-      heroLevelManager.loadState(data.heroLevel)
-    }
-
-    if (data.classData) {
-      classManager.loadState(data.classData)
-    }
-
-    if (data.skillTree) {
-      skillTreeManager.loadState(data.skillTree)
-    }
-
-    if (data.tokenTree) {
-      tokenTreeManager.loadState(data.tokenTree)
-    } else if (data.tokenShop) {
-      // migrate old tokenShop save data
-      const levels = data.tokenShop.levels ?? {}
-      tokenTreeManager.loadState({
-        purchased: [],
-        vaultLevel: levels.vault ?? 0,
-        toughnessLevel: levels.toughness ?? 0,
-      })
-    }
-  } catch (e) {
-    console.warn('[save] load failed:', e)
+    for (const key of numbers)
+      if (Number.isSafeInteger(data.game[key]) && data.game[key] >= 0) gameManager[key] = data.game[key]
+    seedPrng(data.seed)
+    for (const [key, sys] of Object.entries(systems)) if (data.state[key]) sys.loadState(data.state[key])
+    Object.assign(journey, data.journey)
+    Object.assign(autoForgeSettings, data.filters, { discardTiers: new Set(data.filters?.discardTiers) })
+    restoreBossProgress(data)
+  } catch {
+    document.body.classList.add('save-error')
   }
 }
-
+// One allowance of camp income per absence. Never skip encounters, craft over
+// the player's choice or collect boss currency in the background.
+export function restReward(elapsed, wave, room) {
+  const seconds = Math.min(4 * 3600, Math.floor(elapsed / 1000))
+  if (seconds < 60) return null
+  const shifts = Math.floor(seconds / 60)
+  const rate = Math.ceil(Math.max(1, wave - 1) / 5)
+  return {
+    minutes: shifts,
+    scraps: Math.max(0, Math.min(room, shifts * rate)),
+    xp: Math.min(120, shifts) * rate,
+  }
+}
+function offline() {
+  const reward = restReward(
+    Date.now() - journey.lastVisit,
+    gameManager.wave,
+    gameManager.maxScraps - gameManager.scraps
+  )
+  if (reward) {
+    const factor = 1 + upgradeManager.getEffect('xpBonus') / 100
+    gameManager.addScraps(reward.scraps)
+    heroLevelManager.addXp(reward.xp)
+    reward.xp = Math.floor(reward.xp * factor)
+    save()
+  }
+  return reward
+}
 function startAutoSave() {
-  gameManager.on('scrapsChanged', scheduleSave)
-  gameManager.on('waveChanged', scheduleSave)
-  gameManager.on('essenceChanged', scheduleSave)
-  gameManager.on('equipChanged', scheduleSave)
-  questManager.on('questUpdated', scheduleSave)
-  upgradeManager.on('upgradesChanged', scheduleSave)
-  tokenTreeManager.on('treeChanged', scheduleSave)
-  skillTreeManager.on('treeChanged', scheduleSave)
-  gameManager.on('tokensChanged', scheduleSave)
-  gameManager.on('heroLevelChanged', scheduleSave)
-  classManager.on('classChanged', scheduleSave)
+  const unsubscribe = []
+  let queued = false
+  function schedule() {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      save()
+    })
+  }
+  for (const key of [
+    'waveChanged',
+    'tokensChanged',
+    'essenceChanged',
+    'forgeLevelChanged',
+    'lockpicksChanged',
+    'scrapsChanged',
+    'farmModeChanged',
+    'heroLevelChanged',
+    'equipChanged',
+  ])
+    unsubscribe.push(gameManager.on(key, schedule))
+  for (const [sys, key] of [
+    [questManager, 'questUpdated'],
+    [upgradeManager, 'upgradesChanged'],
+    [tokenTreeManager, 'treeChanged'],
+    [skillTreeManager, 'treeChanged'],
+    [classManager, 'classChanged'],
+    [itemBox, 'changed'],
+  ])
+    unsubscribe.push(sys.on(key, schedule))
+  window.addEventListener('pagehide', save)
+  const visibility = () => {
+    if (document.hidden) save()
+  }
+  document.addEventListener('visibilitychange', visibility)
+  const page = window,
+    doc = document
+  return () => {
+    unsubscribe.forEach((off) => off())
+    page.removeEventListener('pagehide', save)
+    doc.removeEventListener('visibilitychange', visibility)
+  }
 }
-
-function clear() {
-  try {
-    localStorage.removeItem(SAVE_KEY)
-  } catch {}
-}
-
-export const saveManager = { load, startAutoSave, clear }
+export const saveManager = { load, save, startAutoSave, offline }

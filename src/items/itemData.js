@@ -1,21 +1,6 @@
 import { prng } from '../core/prng.js'
 import { BALANCE } from '../core/balance.js'
 
-export const itemIcons = {
-  leftHand: '⚔',
-  rightHand: '🛡',
-  helmet: '⛑',
-  bodyArmor: '🥋',
-  boots: '👢',
-  coat: '🧥',
-  bag: '👜',
-  ring: '💍',
-}
-
-export function getIcon(type) {
-  return itemIcons[type] ?? '❓'
-}
-
 export const ItemTier = { D: 'D', C: 'C', B: 'B', A: 'A', S: 'S' }
 
 export const ItemType = {
@@ -27,6 +12,13 @@ export const ItemType = {
   coat: 'coat',
   bag: 'bag',
   ring: 'ring',
+}
+
+// Icon keys refer to the same pixel atlas as the workshop and inventory.
+export const itemIcons = ItemType
+
+export function getIcon(type) {
+  return itemIcons[type] ?? 'anvil'
 }
 
 export const ARMOR_SLOTS = ['helmet', 'bodyArmor', 'boots', 'coat']
@@ -43,8 +35,8 @@ const ARMOR_TYPES = ['heavy', 'light', 'death']
 export function getItemGroup(type) {
   switch (type) {
     case 'leftHand':
-    case 'rightHand':
       return 'weapon'
+    case 'rightHand':
     case 'helmet':
     case 'bodyArmor':
     case 'boots':
@@ -168,4 +160,58 @@ export function generateRandom(tier) {
   const types = Object.values(ItemType)
   const type = types[Math.floor(prng() * types.length)]
   return generate(type, tier)
+}
+
+// Once the forge rolls its tier, a signature has a predictable stat and effect.
+export const UNIQUE_ITEMS = {
+  emberblade: {
+    type: 'leftHand',
+    name: 'Emberblade',
+    values: [10, 17, 27, 43, 68],
+    description: 'Burns for 25% extra damage after each hit.',
+  },
+  thornmail: {
+    type: 'bodyArmor',
+    armorType: 'heavy',
+    name: 'Thornmail',
+    values: [8, 13, 20, 30, 48],
+    description: 'Returns 60% of incoming attack damage when hurt.',
+  },
+  daggers: {
+    type: 'leftHand',
+    name: 'Twin Daggers',
+    values: [10, 17, 27, 43, 68],
+    description: 'Every third strike deals double damage.',
+  },
+  crown: {
+    type: 'helmet',
+    armorType: 'death',
+    name: 'Hollow Crown',
+    values: [7, 11, 17, 26, 41],
+    description: 'Lose 20% max HP for a 30% chance to double a normal hit.',
+  },
+  hammer: {
+    type: 'leftHand',
+    name: 'Frost Hammer',
+    values: [11, 19, 30, 47, 75],
+    description: 'Enemies take 40% longer between attacks.',
+  },
+}
+
+export function generateUnique(id, tier = 'D') {
+  const recipe = UNIQUE_ITEMS[id]
+  const value = recipe?.values?.[TIER_ORDER.indexOf(tier)]
+  if (!value) throw new RangeError('Unknown signature recipe or tier')
+  return {
+    unique: id,
+    type: recipe.type,
+    name: recipe.name,
+    tier,
+    statKey: getStatKey(recipe.type),
+    value,
+    baseValue: value,
+    armorType: recipe.armorType ?? null,
+    icon: id,
+    description: recipe.description,
+  }
 }

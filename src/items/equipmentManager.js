@@ -1,4 +1,4 @@
-import { getItemGroup } from './itemData.js'
+import { ARMOR_SLOTS, CLASS_ARMOR_TYPE, getItemGroup } from './itemData.js'
 
 class EquipmentManager {
   constructor() {
@@ -27,7 +27,7 @@ class EquipmentManager {
 
   countArmorType(armorType) {
     let n = 0
-    for (const type of ['helmet', 'bodyArmor', 'boots', 'coat']) {
+    for (const type of ARMOR_SLOTS) {
       if ((this._slots[type]?.armorType ?? null) === armorType) n++
     }
     return n
@@ -41,9 +41,17 @@ class EquipmentManager {
     return this._slots[type] ?? null
   }
 
+  hasUnique(id) {
+    return Object.values(this._slots).some((item) => item?.unique === id)
+  }
+
   equip(item) {
+    const previous = this.getSlot(item.type)
     this._slots[item.type] = item
+    const cls = this._classManager?.selectedClass
+    if (cls && !this.isSetComplete(CLASS_ARMOR_TYPE[cls])) this._classManager.forceDeselect()
     this.recalculateBonuses()
+    return previous
   }
 
   clearAll() {

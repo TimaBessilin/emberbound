@@ -1,6 +1,6 @@
 import { gameManager } from '../core/gameManager.js'
 import { enemy } from './enemy.js'
-import { generateRandom } from '../items/itemData.js'
+import { generateRandom, getTierForWave } from '../items/itemData.js'
 import { itemBox } from '../items/itemBox.js'
 
 export const MAX_PICKS = 3
@@ -14,6 +14,7 @@ class LockpickGame {
     this.initialPicks = 0
     this.wave = 1
     this.locked = false
+    this.finished = false
   }
 
   start(wave) {
@@ -21,83 +22,71 @@ class LockpickGame {
     this.initialPicks = Math.min(gameManager.lockpicks, MAX_PICKS)
     this.picksLeft = this.initialPicks
     this.locked = false
+    this.finished = false
     this.sweetSpot = Math.random() * 2 * Math.PI
     this.sweetSpotHalf = Math.max(10, 22 - Math.floor(wave / 5))
     this.pickAngle = -Math.PI / 2
   }
 
   setPickAngle(angle) {
-    this.pickAngle = angle
+    if (!this.locked) this.pickAngle = angle
+  }
+
+  get offset() {
+    // Shortest signed distance, even when the pointer passes through ±π.
+    const delta = this.sweetSpot - this.pickAngle
+    return Math.atan2(Math.sin(delta), Math.cos(delta))
+  }
+
+  get hint() {
+    const distance = Math.abs(this.offset) * 180 / Math.PI
+    if (distance <= this.sweetSpotHalf) return 'The lock gives slightly.'
+    const direction = this.offset > 0 ? 'clockwise' : 'counterclockwise'
+    return distance < 45 ? 'A little ' + direction : 'Further ' + direction
   }
 
   unlock() {
-    this.locked = false
+    if (!this.finished) this.locked = false
   }
 
-  // Returns 'success' | 'broke' | 'exhausted' | null (if locked/no picks)
   turn() {
-    if (this.locked || this.picksLeft <= 0) return null
-    gameManager.spendLockpick()
-
-    let diff = Math.abs(this.pickAngle - this.sweetSpot)
-    if (diff > Math.PI) diff = 2 * Math.PI - diff
-    const halfRad = (this.sweetSpotHalf * Math.PI) / 180
-
-    if (diff <= halfRad) {
-      this.locked = true
-      return 'success'
-    }
+    if (this.locked || this.finished || this.picksLeft <= 0 || !gameManager.spendLockpick()) return null
     this.picksLeft--
     this.locked = true
+    if (Math.abs(this.offset) <= this.sweetSpotHalf * Math.PI / 180) return 'success'
     return this.picksLeft <= 0 ? 'exhausted' : 'broke'
   }
 
   resolve(toBox = false) {
+    if (this.finished) return null
+    this.finished = true
+    const item = generateRandom(getTierForWave(this.wave + 20))
+    if (toBox) itemBox.keep(item)
+    else gameManager.emit('chestItem', item)
     gameManager.nextWave()
     enemy.spawnNext()
-    // ponytail: +20 wave bonus keeps chests better than forge at same wave
-    const item = generateRandom(this.wave + 20)
-    if (toBox) {
-      itemBox.add(item)
-    } else {
-      import('../ui/newItemPanel.js').then((m) =>
-        m.newItemPanel.show(item, { keepHandler: (kept) => itemBox.add(kept) })
-      )
-    }
+    return item
   }
 
   exhaust() {
+    if (this.finished) return
+    this.finished = true
     gameManager.addScraps(3)
     gameManager.nextWave()
     enemy.spawnNext()
   }
 
   autoOpen(wave) {
-    this.sweetSpot = Math.random() * 2 * Math.PI
-    this.sweetSpotHalf = Math.max(10, 22 - Math.floor(wave / 5))
-    this.wave = wave
-    const attempts = Math.min(gameManager.lockpicks, MAX_PICKS)
-
-    const tryAttempt = (remaining) => {
-      if (remaining <= 0) {
-        this.exhaust()
-        return
-      }
-      this.pickAngle = Math.random() * 2 * Math.PI
-      gameManager.spendLockpick()
-
-      let diff = Math.abs(this.pickAngle - this.sweetSpot)
-      if (diff > Math.PI) diff = 2 * Math.PI - diff
-      const halfRad = (this.sweetSpotHalf * Math.PI) / 180
-
-      if (diff <= halfRad) {
-        this.resolve(true)
-      } else {
-        setTimeout(() => tryAttempt(remaining - 1), 200)
-      }
+    this.start(wave)
+    while (this.picksLeft > 0) {
+      this.setPickAngle(Math.random() * 2 * Math.PI)
+      const result = this.turn()
+      if (result === 'success') return this.resolve(true)
+      if (result !== 'broke') break
+      this.unlock()
     }
-
-    tryAttempt(attempts)
+    this.exhaust()
+    return null
   }
 }
 

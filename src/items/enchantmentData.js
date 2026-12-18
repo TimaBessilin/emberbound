@@ -1,13 +1,13 @@
 export const ENCHANTMENTS = {
-  razor: { id: 'razor', label: 'Razor', icon: '🗡', desc: '+15% stat', color: '#ff8844' },
+  razor: { id: 'razor', label: 'Razor', icon: 'daggers', desc: '+15% stat', color: '#ff8844' },
   reinforced: {
     id: 'reinforced',
     label: 'Reinforced',
-    icon: '🏰',
+    icon: 'bodyArmor',
     desc: '+20% stat',
     color: '#4488ff',
   },
-  vital: { id: 'vital', label: 'Vital', icon: '💗', desc: '+5 HP regen/s', color: '#ff4488' },
+  vital: { id: 'vital', label: 'Vital', icon: 'heart', desc: '+5 HP regen/s', color: '#ff4488' },
 }
 
 export const ENCHANT_COST = 10
@@ -19,6 +19,7 @@ export function applyEnchantment(item, enchId) {
   const base = item.baseValue ?? item.value
   const enchanted = {
     ...item,
+    value: base,
     baseValue: base,
     enchantment: { id: enchId, label: ench.label, icon: ench.icon, color: ench.color },
   }

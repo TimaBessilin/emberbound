@@ -11,7 +11,7 @@ import { questManager } from '../quests/questManager.js'
 export const TOKEN_TREE = {
   blade: {
     label: 'Sharpened Blade',
-    icon: '⚔️',
+    icon: 'leftHand',
     costs: [2, 3, 4],
     maxLevel: 3,
     requires: [],
@@ -22,7 +22,7 @@ export const TOKEN_TREE = {
   },
   ironSkin: {
     label: 'Iron Skin',
-    icon: '🛡',
+    icon: 'rightHand',
     costs: [3, 4, 5],
     maxLevel: 3,
     requires: [],
@@ -33,7 +33,7 @@ export const TOKEN_TREE = {
   },
   swift: {
     label: 'Swift Strikes',
-    icon: '⚡',
+    icon: 'boots',
     costs: [4, 6],
     maxLevel: 2,
     requires: ['blade'],
@@ -44,7 +44,7 @@ export const TOKEN_TREE = {
   },
   critEdge: {
     label: 'Critical Edge',
-    icon: '🎯',
+    icon: 'daggers',
     costs: [4, 6],
     maxLevel: 2,
     requires: ['blade', 'ironSkin'],
@@ -55,7 +55,7 @@ export const TOKEN_TREE = {
   },
   bulwark: {
     label: 'Bulwark',
-    icon: '🏰',
+    icon: 'bodyArmor',
     costs: [5, 7],
     maxLevel: 2,
     requires: ['ironSkin'],
@@ -66,7 +66,7 @@ export const TOKEN_TREE = {
   },
   berserk: {
     label: 'Berserker',
-    icon: '💢',
+    icon: 'flame',
     costs: [9, 14],
     maxLevel: 2,
     requires: ['swift', 'critEdge'],
@@ -80,7 +80,7 @@ export const TOKEN_TREE = {
   },
   restoration: {
     label: 'Restoration',
-    icon: '💚',
+    icon: 'heart',
     costs: [7, 11],
     maxLevel: 2,
     requires: ['bulwark', 'critEdge'],
@@ -94,7 +94,7 @@ export const TOKEN_TREE = {
   },
   bloodthirst: {
     label: 'Bloodthirst',
-    icon: '🩸',
+    icon: 'ring',
     costs: [9, 13],
     maxLevel: 2,
     requires: ['berserk'],
@@ -108,7 +108,7 @@ export const TOKEN_TREE = {
   },
   legacy: {
     label: 'Legacy',
-    icon: '✨',
+    icon: 'essence',
     costs: [12, 17],
     maxLevel: 2,
     requires: ['berserk', 'restoration'],
@@ -119,7 +119,7 @@ export const TOKEN_TREE = {
   },
   vampiric: {
     label: 'Vampiric',
-    icon: '🧛',
+    icon: 'skull',
     costs: [10, 15],
     maxLevel: 2,
     requires: ['restoration'],
