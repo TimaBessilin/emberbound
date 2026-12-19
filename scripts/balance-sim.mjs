@@ -1,258 +1,279 @@
 #!/usr/bin/env node
-// Tests gear paired to the wave it's found at (per design spec: "TTK stays in
-// corridor assuming the player carries gear roughly matching the tier
-// available at their current forgeLevel") rather than every gearScore against
-// every wave — the latter includes unreachable pairings (S-tier gear at wave
-// 1, D-tier gear at wave 180) that no constant tuning can pass simultaneously
-// against an exponential enemy curve.
-//
-// Hero power also includes maxed essence-upgrade + token-tree investment,
-// scaled 0..1 by the same tier ramp as gear (see investFrac) — both draw from
-// the same boss-kill/quest income as forging, so a player geared for a tier
-// has plausibly also invested there. Hero-level stat points are excluded:
-// unbounded and player-allocated, no wave-formula applies.
-//
-// Boss passability is checked at every tier's *entry* boss wave (freshest
-// gear mismatch, weakest enemy in that band — the "under-geared should still
-// fail" bar) and *exit* boss wave (last boss before the player is expected to
-// re-gear, strongest enemy in that band — the "well-geared should still pass"
-// bar), not just tier-start — gameManager.isBossWave() fires every 5 waves,
-// so a real boss exists mid-tier too (e.g. wave 15, still D-tier). An earlier
-// tuning pass here only sampled tier-start waves, found 3 residual failures,
-// and pushed BOSS_ATK_MULT to 8.5 to clear them — which passed every sampled
-// wave but silently broke wave 15 and most of the A/S-tier band, since those
-// were never checked. Grid-searching against the entry/exit set below instead
-// (11 boss waves spanning every tier) found 5 as the minimum achievable
-// failures, all structural rather than undertuning:
-//  - wave 40 & 80 (tier entry), gearScore 3-4 tiers under expected still
-//    clears the boss — coarse (2-point) gearScore steps mean "just crossed
-//    into this tier" isn't punishing enough yet, not fixable by a flat
-//    multiplier without breaking the tier's exit-wave check.
-//  - wave 180 (deep S-tier): gearScore and essence/token investment both cap
-//    at S-tier's ceiling, so hero power is flat past wave 140 while enemy
-//    stats keep compounding — an inherent soft wall given uncapped wave
-//    scaling vs capped player power, not a tuning miss.
-//  - wave 40 & 80 TTK corridor checks run slightly hot (~0.43-0.44s, under
-//    the 0.5s floor) — same tier-entry softness as above, cosmetic at this
-//    margin.
-import { BALANCE } from '../src/core/balance.js'
-import { computeDps, computeEhp } from '../src/combat/formulas.js'
-import { STAT_RANGES, getTierForWave, TIER_ORDER as TIERS } from '../src/items/itemData.js'
-import { UPGRADES } from '../src/core/upgradeManager.js'
-import { TOKEN_TREE } from '../src/core/tokenTreeManager.js'
-import { SKILL_TREE } from '../src/core/skillTreeManager.js'
+// node scripts/balance-sim.mjs [--full]
+// TRACE_BOSSES=1 node scripts/balance-sim.mjs --sample thornmail/road 5 0
+// Compare real combat, drops and purchases, without a DOM or a save. A fresh
+// child process per route isolates module singletons, random state and timers.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { gameManager as game } from '../src/core/gameManager.js'
+import { classManager as classes } from '../src/core/classManager.js'
+import { heroLevelManager as levels } from '../src/core/heroLevelManager.js'
+import { tokenTreeManager as tokens } from '../src/core/tokenTreeManager.js'
+import { upgradeManager as upgrades } from '../src/core/upgradeManager.js'
+import { prng, seedPrng } from '../src/core/prng.js'
+import { questManager as quests } from '../src/quests/questManager.js'
+import { equipmentManager as gear } from '../src/items/equipmentManager.js'
+import { generateUnique } from '../src/items/itemData.js'
+import { forgeRandom, shouldDiscard } from '../src/items/forgeService.js'
+import { itemBox } from '../src/items/itemBox.js'
+import { enemy } from '../src/combat/enemy.js'
+import { hero } from '../src/combat/hero.js'
+import { heroAutoAttack as strikes } from '../src/combat/heroAutoAttack.js'
+import { lockpickGame } from '../src/combat/lockpickGame.js'
 
-const BASE_DAMAGE = 5
-const BASE_INTERVAL_MS = 1500
-const BASE_MAX_HP = 60
-const BOSS_ATTACK_INTERVAL_S = 2
-
-function midpoint(group, tier) {
-  const [min, max] = STAT_RANGES[group][tier]
-  return (min + max) / 2
-}
-
-// gearScore 0-8 maps to an average item tier rank 0-4 (D..S)
-function tierForGearScore(gearScore) {
-  const rank = Math.round((gearScore / 8) * 4)
-  return TIERS[rank]
-}
-
-// gearScore expected of a player currently fighting at this wave
-function expectedGearScore(wave) {
-  return TIERS.indexOf(getTierForWave(wave)) * 2
-}
-
-// approximates gear contribution at a given gearScore from the 8-slot loadout
-// (2 weapon slots feed damage, 4 armor slots feed armor; the item system has no
-// flat-HP stat today, so gearHp is 0 until Spec 2 wires set-completion bonuses in)
-function gearStatsForScore(gearScore) {
-  const tier = tierForGearScore(gearScore)
-  return {
-    gearDamage: midpoint('weapon', tier) * 2,
-    gearHp: 0,
-    gearArmor: midpoint('armor', tier) * 4,
+// Advance only to actual timer deadlines. Keep the game's own 1x intervals,
+// even when a callback cancels another attack or starts a new wave.
+function installClock() {
+  let time = 0
+  let serial = 0
+  const timers = new Map()
+  function add(callback, delay, repeat) {
+    const period = Math.max(1, delay || 0)
+    timers.set(++serial, { at: time + period, callback, repeat, period })
+    return serial
+  }
+  globalThis.setTimeout = (fn, ms) => add(fn, ms, false)
+  globalThis.setInterval = (fn, ms) => add(fn, ms, true)
+  globalThis.clearInterval = globalThis.clearTimeout = (id) => timers.delete(id)
+  Date.now = () => time
+  return function until(done, timeout = 60000) {
+    const end = time + timeout
+    while (!done()) {
+      let next
+      let key
+      for (const [id, timer] of timers) {
+        if (!next || timer.at < next.at) {
+          key = id
+          next = timer
+        }
+      }
+      assert.ok(next && next.at <= end, 'Stalled on wave ' + game.wave)
+      time = next.at
+      if (next.repeat) next.at += next.period
+      else timers.delete(key)
+      next.callback()
+    }
   }
 }
 
-// max combat-relevant payoff of the permanent essence-upgrade and token-tree
-// systems (both funded by essence/tokens earned over play, same as gear).
-// hero-level stat points are excluded: unlike these, they're an unbounded,
-// player-allocated pool with no formula tying wave to expected investment
-const maxEffect = (id) => UPGRADES[id].effect(UPGRADES[id].maxLevel)
-const ESSENCE_MAX = {
-  extraDamage: maxEffect('flatDamage'),
-  extraHp: maxEffect('heroHp'),
-  intervalReduction: maxEffect('attackSpeed'),
-}
-const TOKEN_MAX = {
-  extraDamage: TOKEN_TREE.blade.maxLevel * 4,
-  extraHp: TOKEN_TREE.bulwark.maxLevel * 15,
-  extraArmor: TOKEN_TREE.ironSkin.maxLevel * 2,
-  intervalReduction: TOKEN_TREE.swift.maxLevel * 100,
-  damageMult: 1 + TOKEN_TREE.berserk.maxLevel * 0.15,
+function equip(item) {
+  const previous = gear.equip(item)
+  if (previous) itemBox.keep(previous)
+  game.fireEquipChanged()
+  hero.recalculateMaxHp()
 }
 
-// fraction of essence/token progression a player has by the time they reach
-// this wave's tier — same 0..1 ramp expectedGearScore uses for gear tier,
-// since essence/tokens accrue from the same boss-kill/quest loop as forging
-function investFrac(wave) {
-  return TIERS.indexOf(getTierForWave(wave)) / (TIERS.length - 1)
-}
-
-function nonGearStatsForWave(wave) {
-  const f = investFrac(wave)
-  return {
-    extraDamage: (ESSENCE_MAX.extraDamage + TOKEN_MAX.extraDamage) * f,
-    extraHp: (ESSENCE_MAX.extraHp + TOKEN_MAX.extraHp) * f,
-    extraArmor: TOKEN_MAX.extraArmor * f,
-    intervalReduction: (ESSENCE_MAX.intervalReduction + TOKEN_MAX.intervalReduction) * f,
-    damageMult: 1 + (TOKEN_MAX.damageMult - 1) * f,
-  }
-}
-
-function enemyStats(wave) {
-  return {
-    hp: Math.round(BALANCE.ENEMY_HP_BASE * Math.pow(BALANCE.ENEMY_HP_EXP, wave - 1)),
-    atk: Math.round(BALANCE.ENEMY_ATK_BASE * Math.pow(BALANCE.ENEMY_ATK_EXP, wave - 1)),
-  }
-}
-
-function heroDps(gearScore, wave) {
-  const { gearDamage } = gearStatsForScore(gearScore)
-  const { extraDamage, intervalReduction, damageMult } = nonGearStatsForWave(wave)
-  return (
-    computeDps({
-      baseDamage: BASE_DAMAGE + extraDamage,
-      gearDamage,
-      attackIntervalMs: Math.max(300, BASE_INTERVAL_MS - intervalReduction),
-    }) * damageMult
-  )
-}
-
-function heroEhp(gearScore, wave) {
-  const { gearHp, gearArmor } = gearStatsForScore(gearScore)
-  const { extraHp, extraArmor } = nonGearStatsForWave(wave)
-  return computeEhp({
-    baseMaxHp: BASE_MAX_HP + extraHp,
-    gearHp,
-    gearArmor: gearArmor + extraArmor,
+function run(route, seed, delay) {
+  const until = installClock()
+  seedPrng(seed)
+  Math.random = prng
+  const summary = { route, seed, delay }
+  let wins = 0
+  let losses = 0
+  let lowestHp
+  game.on('bossDefeated', () => wins++)
+  game.on('combatHit', ({ side }) => {
+    if (enemy.isBoss && side === 'hero') lowestHp = Math.min(lowestHp, hero.hp)
   })
-}
+  game.on('bossFailed', () => losses++)
+  game.on('chestKilled', (wave) => lockpickGame.autoOpen(wave))
+  strikes.setEnemy(enemy)
+  classes.setEnemy(enemy)
+  classes.setHero(hero)
+  classes.init(game)
+  gear.setClassManager(classes)
+  quests.init()
+  hero.recalculateMaxHp()
+  enemy.start()
+  strikes.start()
+  hero.startRegenTick()
 
-function normalTtk(wave, gearScore) {
-  return enemyStats(wave).hp / heroDps(gearScore, wave)
-}
-
-function bossPassable(wave, gearScore) {
-  const { hp: baseHp, atk: baseAtk } = enemyStats(wave)
-  const bossHp = baseHp * BALANCE.BOSS_HP_MULT
-  const bossAtk = baseAtk * BALANCE.BOSS_ATK_MULT
-  const dps = heroDps(gearScore, wave)
-  const ehp = heroEhp(gearScore, wave)
-  const bossTtk = bossHp / dps
-  const heroSurvivalTime = (ehp / bossAtk) * BOSS_ATTACK_INTERVAL_S
-  return bossTtk <= heroSurvivalTime
-}
-
-const WAVES = [1, 10, 20, 30, 40, 60, 80, 110, 140, 180]
-// first + last real boss wave (wave % 5 === 0, per gameManager.isBossWave)
-// inside each tier band — the entry (weakest enemy) and exit (strongest
-// enemy) extremes for that tier's expected gearScore, not just tier-start
-const BOSS_WAVES = [5, 15, 20, 35, 40, 75, 80, 135, 140, 160, 180]
-let failures = 0
-
-console.log(
-  '--- Normal mob TTK corridor (target 1-2s, tolerance 0.5-3s), gear matching wave tier ---'
-)
-for (const wave of WAVES) {
-  const gearScore = expectedGearScore(wave)
-  const t = normalTtk(wave, gearScore)
-  const ok = t >= 0.5 && t <= 3
-  if (!ok) failures++
-  console.log(
-    `wave ${String(wave).padStart(3)} gearScore ${gearScore}: TTK ${t.toFixed(2)}s ${ok ? 'OK' : 'FAIL'}`
-  )
-}
-
-console.log(
-  '\n--- Boss passability (want: passable well-geared for the wave, not passable under-geared) ---'
-)
-for (const wave of BOSS_WAVES) {
-  const expected = expectedGearScore(wave)
-  const wellGeared = Math.min(8, expected + 1)
-  const underGeared = Math.max(0, expected - 3)
-  const passWell = bossPassable(wave, wellGeared)
-  const passUnder = bossPassable(wave, underGeared)
-  if (!passWell) failures++
-  if (passUnder) failures++
-  console.log(
-    `wave ${String(wave).padStart(3)}: gearScore ${wellGeared} passable=${passWell} (want true), ` +
-      `gearScore ${underGeared} passable=${passUnder} (want false)`
-  )
-}
-
-// Essence economy: forgeLevel, essence upgrades, and one class's skill tree
-// all spend the same currency now, sourced only from boss kills (one boss
-// per 5 waves, ESSENCE_PER_BOSS_BY_ZONE_RANK per zone tier). Checks that
-// forgeLevel milestones stay affordable against essence earned by a
-// reasonable reference wave for that milestone, leaving room for the other
-// two systems rather than consuming the entire budget alone.
-function essenceIncomeByWave(wave) {
-  let total = 0
-  for (let w = 5; w <= wave; w += 5) {
-    const rank = TIERS.indexOf(getTierForWave(w))
-    total += BALANCE.ESSENCE_PER_BOSS_BY_ZONE_RANK[rank]
+  // Both actual starter pairs and the long routes spend earned scrap.
+  // Other opening loadouts are combat probes, outside the UI's lesson.
+  until(() => game.scraps > 0)
+  summary.firstScrap = Date.now()
+  assert.equal(summary.firstScrap, 4500)
+  function order(id) {
+    until(() => game.scraps > 0)
+    if (delay) {
+      let ready = false
+      setTimeout(() => { ready = true }, delay)
+      until(() => ready)
+    }
+    assert.ok(game.spendScrap())
+    equip(generateUnique(id))
+    game.fireItemForged()
   }
-  return total
-}
 
-function forgeLevelCumulativeCost(toLevel) {
-  let total = 0
-  for (let l = 1; l < toLevel; l++) {
-    total += Math.round(BALANCE.FORGE_LEVEL_COST_BASE * Math.pow(BALANCE.FORGE_LEVEL_COST_EXP, l))
+  if (route === 'idle') {
+    waitForBoss(until, 5)
+    summary.autoAt = Date.now()
+    until(() => losses === 1)
+    summary.firstLoss = Date.now()
+    until(() => Date.now() >= 120000, 121000)
+    assert.equal(game.wave, 5)
+    assert.ok(game.farmMode.active && !enemy.isBoss)
+    assert.equal(game.scraps, game.maxScraps)
+    assert.equal(losses, 1)
+    assert.equal(wins, 0)
+    assert.equal(game.essence, 0)
+    summary.idleLevel = levels.level
+    assert.ok(enemy.challengeBoss())
+    until(() => losses === 2)
+    assert.ok(game.farmMode.active && !enemy.isBoss)
+    assert.equal(game.essence, 0)
+    summary.failedAttempts = losses
   }
-  return total
+
+  order('emberblade')
+  const [item, mode] = route.split('/')
+  if (route !== 'emberblade') order(route === 'idle' ? 'thornmail' : item)
+  if (route === 'idle') {
+    assert.ok(enemy.challengeBoss())
+  } else {
+    waitForBoss(until, 5)
+    summary.autoAt = Date.now()
+  }
+  const start = Date.now()
+  lowestHp = hero.hp
+  assert.ok(enemy.isBoss)
+  const failures = losses
+  until(() => wins || losses > failures)
+  assert.equal(wins, 1, route + ': starter lost the first fight')
+  assert.equal(game.wave, 6)
+  assert.equal(game.essence, 2)
+  assert.ok(game.purchaseForgeUpgrade())
+  summary.fight = Date.now() - start
+  summary.lowestHp = lowestHp
+  if (route === 'idle') {
+    waitForBoss(until, 10)
+    summary.nextAutoWave = game.wave
+  }
+  if (mode === 'road') return followRoad(until, seed)
+  return summary
 }
 
-const skillTreeMaxCost = (cls) =>
-  Object.values(SKILL_TREE)
-    .filter((n) => n.class === cls)
-    .reduce((sum, n) => sum + n.costs.reduce((a, b) => a + b, 0), 0)
-const essenceUpgradesMaxCost = Object.values(UPGRADES).reduce(
-  (sum, u) => sum + u.costs.reduce((a, b) => a + b, 0),
-  0
-)
+function waitForBoss(until, wave) {
+  until(() => enemy.isBoss || game.farmMode.active)
+  assert.equal(game.wave, wave)
+  assert.ok(enemy.isBoss && !game.farmMode.active, 'Expected automatic boss on wave ' + wave)
+  assert.equal(game.retryWave, 0)
+}
 
-console.log('\n--- Essence economy (forgeLevel milestone cost vs income by a reasonable wave) ---')
-console.log(
-  `Essence Upgrades maxed: ${essenceUpgradesMaxCost} · one Skill Tree maxed: ${skillTreeMaxCost('warrior')}`
-)
-// forgeLevel 35 (Abyss, the last of 9 journey milestones) is deliberately a
-// full-essence-dedicated endgame grind, not meant to leave room for essence
-// upgrades/skill tree at the same time — reference wave 300 reflects "still
-// deep in S-tier, essence flowing at the max 5/boss rate", not "shortly
-// after unlocking the zone at wave 140"
-const FORGE_MILESTONES = [
-  { level: 4, wave: 40, label: 'B-tier drop gate' },
-  { level: 10, wave: 80, label: 'A-tier drop gate / enchants+lockpicks' },
-  { level: 20, wave: 140, label: 'S-tier drop gate' },
-  { level: 35, wave: 325, label: 'Abyss journey milestone (endgame grind)' },
-]
-for (const { level, wave, label } of FORGE_MILESTONES) {
-  const cost = forgeLevelCumulativeCost(level)
-  const income = essenceIncomeByWave(wave)
-  const ok = cost <= income
-  if (!ok) failures++
-  console.log(
-    `forgeLevel ${String(level).padStart(2)} (${label}): cost ${cost}, income by wave ${wave} is ${income} ${ok ? 'OK' : 'FAIL'}`
+// Spend only what the fights grant. Review AUTO's box between bosses.
+// No class, enchantment, paid reroll, chest aim assistance or repeat boss kill.
+function followRoad(until, seed) {
+  const data = { seed, autoBosses: 1 }
+  let rolls = 0
+  let retries = 0
+  let wipes = 0
+  let hits = 0
+  game.on('combatHit', ({ side }) => {
+    if (enemy.isBoss && side === 'hero') hits++
+  })
+  let spent = 0
+  const allocation = ['power', 'vitality', 'quickness', 'power', 'quickness']
+  const nodes = ['blade', 'ironSkin', 'swift', 'blade', 'bulwark', 'swift', 'critEdge', 'berserk']
+  setInterval(() => {
+    if (!game.spendScrap()) return
+    rolls++
+    const item = forgeRandom()
+    game.fireItemForged()
+    if (!shouldDiscard(item)) itemBox.add(item)
+  }, 2000)
+  while (game.wave <= 140) {
+    if (retries === 8) break
+    const wave = Math.ceil(game.wave / 5) * 5
+    if (retries) {
+      assert.ok(game.farmMode.active)
+      const wait = Date.now() + 12000
+      until(() => Date.now() >= wait)
+      assert.ok(game.farmMode.active && !enemy.isBoss)
+    } else {
+      // Review drops on the last ordinary wave before each automatic encounter.
+      until(() => game.wave === wave - 1)
+    }
+    for (const quest of quests.getActiveQuests()) {
+      if (quest.claimable) quests.claim(quest.chainIdx)
+    }
+    while (nodes.length && tokens.buy(nodes[0])) nodes.shift()
+    while (levels.statPoints) levels.allocateStat(allocation[spent++ % allocation.length])
+    while (game.forgeLevel < 20 && game.essence >= game.forgeUpgradeCost) {
+      assert.ok(game.purchaseForgeUpgrade())
+    }
+    if (game.forgeLevel >= 20) {
+      for (const id of ['attackSpeed', 'heroHp', 'flatDamage']) {
+        if (!upgrades.canBuy(id, game.essence)) continue
+        game.spendEssence(upgrades.getCost(id))
+        upgrades.buy(id)
+      }
+    }
+    for (const item of itemBox.getAll()) {
+      const previous = gear.getSlot(item.type)
+      if (previous && previous.value >= item.value) continue
+      itemBox.remove(item)
+      equip(item)
+    }
+    hero.recalculateMaxHp()
+    if (retries) {
+      assert.ok(enemy.challengeBoss())
+    } else {
+      waitForBoss(until, wave)
+      data.autoBosses++
+    }
+    hits = 0
+    const start = Date.now()
+    until(() => !enemy.isBoss)
+    if (process.env.TRACE_BOSSES) {
+      console.error({
+        wave, atk: strikes.damage, interval: strikes.intervalMs, hp: hero.maxHp,
+        regen: hero.regen, defense: hero.defense, hits, ms: Date.now() - start,
+        won: game.wave !== wave,
+      })
+    }
+    if (game.wave === wave) {
+      wipes++
+      retries++
+      continue
+    }
+    if ([20, 40, 80, 140].includes(wave)) data['W' + wave + 's'] = Math.round(Date.now() / 1000)
+    retries = 0
+  }
+  return { ...data, wave: game.wave, forge: game.forgeLevel, level: levels.level, rolls, wipes }
+}
+
+if (process.argv[2] === '--sample') {
+  const [route, seed, delay] = process.argv.slice(3)
+  console.log(JSON.stringify(run(route, Number(seed), Number(delay))))
+} else {
+  function simulate(...args) {
+    const result = execFileSync(process.execPath, [process.argv[1], '--sample', ...args.map(String)], {
+      encoding: 'utf8',
+    })
+    return JSON.parse(result)
+  }
+  function opening(routes) {
+    return routes.flatMap((route) =>
+      [0, 350, 1100, 3100].map((delay, i) => simulate(route, 73 + i, delay))
+    )
+  }
+  console.log('First king, Emberblade plus a chosen piece. Delays before each craft and fight times in ms.')
+  console.table(opening(['thornmail', 'crown']))
+  console.log('Combat probes outside the tutorial: alternate weapons and unarmed retry after idle.')
+  console.table(opening(['emberblade', 'daggers', 'hammer']))
+  console.table([simulate('idle', 7, 0)])
+  const count = process.argv.includes('--full') ? 100 : 12
+  const runs = Array.from({ length: count }, (_, i) =>
+    simulate(i % 2 ? 'crown/road' : 'thornmail/road', i + 1, 0)
   )
+  const failed = runs.filter((run) => run.wave <= 140)
+  if (failed.length) console.table(failed)
+  assert.equal(failed.length, 0, 'A route stalled after eight retries')
+  assert.ok(runs.every((run) => run.autoBosses === 28))
+  console.log(count + ' clears with AUTO, earned gear, quests and upgrades. Cumulative seconds:')
+  console.table(['W20s', 'W40s', 'W80s', 'W140s', 'rolls', 'wipes'].map((metric) => {
+    const rows = runs.map((run) => run[metric]).sort((a, b) => a - b)
+    const median = (rows[count / 2 - 1] + rows[count / 2]) / 2
+    return { metric, min: rows[0], median, max: rows.at(-1) }
+  }))
 }
-
-if (failures > 0) {
-  console.error(
-    `\n${failures} check(s) failed — tune BALANCE constants in src/core/balance.js and rerun.`
-  )
-  process.exit(1)
-}
-console.log('\nAll balance checks passed.')
