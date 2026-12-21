@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 126 126" width="126" height="126" role="img" aria-label="Emberbound">
+  <title>Emberbound</title>
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="105">
+      <stop stop-color="#ffdf9d"/><stop offset=".11" stop-color="#f3b96a"/>
+      <stop offset=".35" stop-color="#ffdc94"/><stop offset=".56" stop-color="#eab069"/>
+      <stop offset=".58" stop-color="#d69a53"/><stop offset=".81" stop-color="#f8c479"/>
+      <stop offset="1" stop-color="#c57542"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" x2=".8" y1=".9" y2=".1"><stop stop-color="#66232b"/><stop offset=".6" stop-color="#ac382f"/><stop offset="1" stop-color="#e07246"/></linearGradient>
+  </defs>
+  <defs>
+    <g id="letters" fill-rule="evenodd">
+    <g id="initial">
+      <path d="M59 12H104Q113 12 118 7L114 30L104 24H75V49H95L105 41V68L95 61H75V87L102 91L120 75L113 101L103 106Q86 100 65 100Q35 99 42 120Q25 101 47 92L59 88V61L44 58L56 49H59V25L47 24Z"/>
+      <path d="M49 31L54 26V47L49 50ZM49 64L54 65V84L49 87ZM79 28H100L96 31H79Z"/>
+      <path fill="#293e53" d="M68 15C32 24 12 38 16 80L26 62L25 72C38 49 55 52 68 15Z"/>
+      <path fill="#526275" d="M62 21Q51 44 29 57L25 66C33 56 55 53 62 21Z"/>
+      <path fill="#6e2530" d="M71 13Q13 6 4 59L16 46L12 71C28 41 57 56 71 13Z"/>
+      <path fill="url(#red)" d="M73 12C54 13 40 1 19 10L32 10Q15 13 4 30L18 24L11 34L21 30Q10 38 5 54L17 43L14 63Q25 47 33 44L31 50Q45 43 50 36L48 42Q62 32 73 12Z"/>
+      <path fill="#7e292a" d="M69 15L37 19L46 21L26 28L34 29L14 49Q28 36 42 33L37 38C54 34 59 26 69 15Z"/>
+      <path fill="#dc6851" d="M10 24Q24 8 52 14Q26 13 10 24ZM10 45Q17 31 33 27L21 34Z"/>
+      <path fill="#e5a055" d="M72 13Q56 25 43 26Q26 31 18 44Q28 33 46 29Q64 26 72 13Z"/>
+      <path fill="#ffd397" d="M71 13Q64 20 50 24Q65 22 71 13Z"/>
+    </g>
+    </g>
+  </defs>
+  <use xlink:href="#letters" stroke="#070d18" stroke-linejoin="round" stroke-width="8" transform="translate(0 2)"/>
+  <use xlink:href="#letters" fill="#602f23" stroke="#542b21" stroke-width="1.8" stroke-linejoin="bevel" transform="translate(0 3)"/>
+  <use xlink:href="#letters" fill="#ffdfa2" stroke="#ffe2aa" stroke-width=".65" stroke-linejoin="bevel" transform="translate(0 -1.1)"/>
+  <use xlink:href="#letters" fill="url(#gold)"/>
+</svg>
