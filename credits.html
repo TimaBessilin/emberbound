@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Credits | Emberbound</title>
+<link rel="icon" href="assets/favicon.svg">
+<style>
+body{background:#0c1626;color:#dae5ed;font:16px/1.55 system-ui;margin:0 auto;padding:32px 5vw 64px;max-width:670px}
+h1,h2{font-family:Georgia,serif;color:#ffedcc;line-height:1.15}h1{font-size:36px;margin:.4em 0 1em}h2{margin-top:1.6em}a{color:#ffca76}code{color:#92e3ed}
+article{border-top:1px solid #32435a;padding:12px 0}small{color:#b1c0d0}summary{cursor:pointer;color:#ffca76}
+</style></head><body><main><a href="./">Back to Emberbound</a><h1>Credits</h1>
+<h2>Sound credits</h2>
+<p>Sound effects by <a href="https://elevenlabs.io/" rel="noreferrer">ElevenLabs</a>, edited locally for Emberbound. The links below identify the source recordings and effects.</p>
+<article><code>fire.mp3</code> <small>8.73 s</small><br><a href="https://elevenlabs.io/sound-effects/fire-crackling" rel="noreferrer">Fire crackling</a> / Cozy fireplace crackling softly, Small fireplace crackling while reading, Log cabin fireplace</article>
+<article><code>forge.mp3</code> <small>500 ms</small><br><a href="https://elevenlabs.io/sound-effects/anvil" rel="noreferrer">Anvil</a> / <a href="https://eleven-public-cdn.elevenlabs.io/payloadcms/3v7tik54tc3.mp3" rel="noreferrer">Massive anvil steel ring</a></article>
+<article><code>hit.mp3</code> <small>310 ms</small><br><a href="https://elevenlabs.io/sound-effects/sword" rel="noreferrer">Sword</a> / <a href="https://api.elevenlabs.io/v1/shared-sound-generations/zPdRYQJf384epoVndr9b/audio" rel="noreferrer">Sword slash hitting armor</a></article>
+<article><code>win.mp3</code> <small>620 ms</small><br><a href="https://elevenlabs.io/sound-effects/coin" rel="noreferrer">Coin</a> / <a href="https://api.elevenlabs.io/v1/shared-sound-generations/EqXz7N9mP02k94mZEFtP/audio" rel="noreferrer">Gold coin dropping pouch</a></article>
+<article><code>ui.mp3</code> <small>123 ms</small><br><a href="https://elevenlabs.io/sound-effects/button" rel="noreferrer">Button</a> / <a href="https://eleven-public-cdn.elevenlabs.io/payloadcms/49rkeky6ix9-button-sfx-9.mp3" rel="noreferrer">Soothing gentle button click</a></article>
+<p>The fire loop blends three recordings with crossfaded joins. Short effects have trimmed attacks, softened high frequencies, local gain adjustments and faded tails. The sword reaches its peak about 20 ms after the damage event. The anvil strikes as the hammer lands. The coin pouch marks a victory.</p>
+<p>The initial mix is 34% music and 47% effects. Each clip also has a trim in <a href="./src/ui/audio.js" rel="noreferrer">audio.js</a>. Fire shares the effects channel with a 0.23 trim, so turning effects down also quiets the fire. Repeated combat hits play below the level of a single forge strike.</p>
+<h2>Music</h2>
+<p><a href="https://eleven-public-cdn.elevenlabs.io/payloadcms/lkxiqjf9do.mp3" rel="noreferrer">Moonlit Cloister</a> is track 7 from the <a href="https://elevenlabs.io/music/medieval" rel="noreferrer">ElevenLabs medieval collection</a>. The catalog describes its pre-generated medieval samples as royalty-free with no copyright claimed.</p>
+<p>The local edit blends the intro with the tail over eight seconds, trims the loop to 231 seconds and lowers the source level by 9 dB. Playback uses the same local audio context as the fire and effects.</p>
+<h2>Verification</h2>
+<p>The game plays local ElevenLabs exports from <code>assets/audio/</code>. Each file is optional. The game reads its local catalog from <code>./audio.json</code> on page load. Choose <strong>Sound</strong> to start playback. Returning players who left sound enabled can tap any control. Music and fire loop independently. Hiding the tab or muting pauses both loops and clears short effects. The mixer stores its two levels under <code>emberbound.audio.v1</code>. The master mute lives in the game save.</p><p>Run <code>node --test src/ui/audio.test.mjs</code> for the playback logic. The tests use browser doubles. To listen to the local mix, reload the game, turn on sound, then adjust each channel and the master mute independently. Hide and reopen the tab during combat. The loops should resume in place without a burst of delayed impacts.</p></main></body></html>
