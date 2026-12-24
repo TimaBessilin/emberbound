@@ -1,26 +1,10 @@
-# Claude Code project config
-.claude/
-
-# Screenshots taken by the run skill
-screenshots/
-
-# graphify build artifacts (regenerable)
-graphify-out/
-
-# superpowers specs/plans — local working docs
-docs/superpowers/
-
-# macOS
-.DS_Store
-
-# Editor directories
-.idea/
-.vscode/
-
-# Local environment overrides
-.env
-.env.local
-
-# Node
 node_modules/
-package-lock.json
+dist/
+coverage/
+.DS_Store
+.env
+.env.*
+.vscode/
+.idea/
+.claude/
+graphify-out/

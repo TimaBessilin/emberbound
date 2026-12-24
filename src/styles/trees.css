@@ -1,0 +1,347 @@
+/* The three columns share their geometry with the SVG dependency paths. */
+dialog:is([data-screen='tree'], [data-screen='skills']) {
+  width: min(864px, 95vw);
+  max-height: 94svh;
+}
+dialog:is([data-screen='tree'], [data-screen='skills']) #content > .balance {
+  display: none;
+}
+.arbor {
+  --pitch: 116px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(235px, 1fr);
+  grid-template-areas: 'summary summary' 'graph detail';
+  gap: 14px 20px;
+  align-items: stretch;
+}
+.ar-summary,
+.ar-summary strong,
+.ar-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ar-summary {
+  grid-area: summary;
+  color: var(--mist);
+  justify-content: space-between;
+  font-size: 14px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.ar-summary strong {
+  gap: 7px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.ar-graph {
+  grid-area: graph;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), var(--pitch));
+  position: relative;
+  align-content: center;
+  align-self: center;
+  margin-block: 9px -12px;
+  isolation: isolate;
+}
+.ar-graph::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: -12px 0 10px;
+  background:
+    radial-gradient(#80b7e115 1px, transparent 1.3px) center / 16px 16px,
+    radial-gradient(ellipse at center, #1c304c, transparent 73%);
+}
+.ar-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  color: #526a86;
+}
+.ar-links .traced {
+  color: #e8ad63;
+}
+.ar-links .lit {
+  color: #59bca5;
+}
+.ar-links .lit.traced {
+  color: #94ffe0;
+}
+.ar-node {
+  position: relative;
+  align-self: start;
+  justify-self: center;
+  flex-direction: column;
+  width: 100%;
+  max-width: 154px;
+  min-width: 0;
+  gap: 5px;
+  --rim: #91a6c1;
+  --face: #203853;
+  --accent: #dfeffb;
+}
+.ar-node.locked {
+  --rim: #536780;
+  --face: #182739;
+  --accent: #acbfd4;
+}
+.ar-node.ready {
+  --rim: var(--gold);
+  --face: #493628;
+  --accent: var(--cream);
+}
+.ar-node.owned,
+.ar-node.maxed {
+  --rim: var(--teal);
+  --face: #133c43;
+  --accent: #8decda;
+}
+.ar-seal {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  background: var(--face);
+  display: grid;
+  place-items: center;
+  padding-bottom: 6px;
+  box-shadow:
+    inset 0 -4px #0e1a2c,
+    inset 0 3px #ffffff12,
+    0 0 0 2px var(--rim),
+    0 0 0 5px #0a1425;
+  border-radius: 9px;
+}
+.ar-node.ready .ar-seal {
+  box-shadow:
+    inset 0 -5px #261c21,
+    0 0 0 2px var(--rim),
+    0 0 0 5px #0a1425,
+    0 0 25px #ff993642;
+}
+.ar-node.locked .ar-seal > :is(img, svg) {
+  filter: saturate(0.45) brightness(0.8);
+}
+.ar-node[aria-pressed='true'] .ar-seal::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -9px;
+  background:
+    linear-gradient(
+        to right,
+        var(--gold) 10px,
+        transparent 10px,
+        transparent calc(100% - 10px),
+        var(--gold) 0
+      )
+      top/100% 3px no-repeat,
+    linear-gradient(
+        to right,
+        var(--gold) 10px,
+        transparent 10px,
+        transparent calc(100% - 10px),
+        var(--gold) 0
+      )
+      bottom/100% 3px no-repeat,
+    linear-gradient(var(--gold) 10px, transparent 10px, transparent calc(100% - 10px), var(--gold) 0)
+      left/3px 100% no-repeat,
+    linear-gradient(var(--gold) 10px, transparent 10px, transparent calc(100% - 10px), var(--gold) 0)
+      right/3px 100% no-repeat;
+}
+.ar-price {
+  position: absolute;
+  top: -4px;
+  right: -10px;
+  background: #0a1524;
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid var(--rim);
+  border-radius: 3px;
+  font:
+    700 13px Menlo,
+    monospace;
+}
+.ar-ranks {
+  position: absolute;
+  bottom: 5px;
+  display: flex;
+  gap: 3px;
+}
+.ar-ranks i {
+  height: 5px;
+  width: 9px;
+  background: #0b1423;
+  box-shadow: 0 0 0 1px #ffffff33;
+}
+.ar-ranks i.filled {
+  background: var(--teal);
+}
+.ar-label {
+  background: var(--ink);
+  padding: 2px 4px;
+  line-height: 16px;
+  color: var(--accent);
+  font-size: 13px;
+  position: relative;
+}
+.ar-node[aria-pressed='true'] .ar-label {
+  color: var(--gold);
+}
+.ar-short {
+  display: none;
+}
+.ar-detail {
+  grid-area: detail;
+  padding: 18px 0 8px 20px;
+  border-left: 1px solid var(--line);
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+  min-width: 0;
+}
+.ar-heading {
+  color: var(--mist);
+  font: 600 13px/1.45 system-ui;
+}
+.ar-heading h3 {
+  color: var(--cream);
+  font-size: 19px;
+}
+.ar-effects {
+  display: grid;
+  gap: 16px;
+  font-size: 15px;
+}
+.ar-effects b {
+  display: block;
+  color: var(--teal);
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.ar-need {
+  font-size: 14px;
+  color: #efc590;
+  line-height: 1.5;
+}
+.ar-detail button,
+.ar-max {
+  margin-top: auto;
+  width: 100%;
+}
+.ar-max {
+  color: var(--teal);
+  font-weight: 700;
+  text-align: center;
+  padding: 10px;
+}
+@media (max-width: 805px) {
+  .ar-short {
+    display: inline;
+  }
+  .ar-long {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  dialog:is([data-screen='tree'], [data-screen='skills']) {
+    width: min(460px, 96vw);
+    max-height: 96svh;
+    max-width: 96vw;
+  }
+  dialog:is([data-screen='tree'], [data-screen='skills']) #content {
+    padding: 12px;
+  }
+  dialog:is([data-screen='tree'], [data-screen='skills']) #content > .row {
+    margin: 0 0 5px;
+  }
+  .arbor {
+    --pitch: clamp(91px, 11.7svh, 106px);
+    grid-template-columns: 100%;
+    grid-template-areas: 'summary' 'graph' 'detail';
+    gap: 9px;
+  }
+  .ar-summary {
+    font-size: 12px;
+    padding-bottom: 8px;
+  }
+  .ar-summary strong {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .ar-summary svg {
+    width: 20px;
+  }
+  .ar-node {
+    gap: 5px;
+  }
+  .ar-seal {
+    width: 46px;
+    height: 46px;
+  }
+  .ar-seal > :is(svg, img) {
+    height: 28px;
+    width: 28px;
+  }
+  .ar-label {
+    font-size: 12px;
+    line-height: 14px;
+    padding: 0 2px;
+  }
+  .ar-price {
+    font-size: 12px;
+    min-width: 20px;
+    height: 20px;
+  }
+  .ar-detail {
+    padding: 10px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    gap: 9px;
+  }
+  .ar-heading {
+    gap: 8px;
+  }
+  .ar-heading > :is(svg, img) {
+    width: 28px;
+    height: 28px;
+  }
+  .ar-heading > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    flex: 1;
+  }
+  .ar-heading h3 {
+    font-size: 16px;
+  }
+  .ar-need,
+  .ar-effects {
+    font-size: 13px;
+  }
+  .ar-effects {
+    gap: 4px;
+  }
+  .ar-effects b {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+@media (max-width: 368px) {
+  .ar-label {
+    font-size: 11px;
+  }
+  .ar-price {
+    right: -7px;
+  }
+}

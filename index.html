@@ -1,365 +1,58 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Idle Clicker</title>
-<link rel="stylesheet" href="src/styles/main.css">
-
-</head>
-<body class="enchants-locked lockpicks-locked prestige-locked">
-
-
-<!-- ADMIN PANEL -->
-<div class="admin-panel" id="adminPanel" style="display:none">
-  <div class="admin-title">⚙ Admin</div>
-
-  <div>
-    <div class="admin-section-label">Progress</div>
-    <button class="admin-btn danger" id="adminReset">↺ Reset all</button>
-  </div>
-
-  <div>
-    <div class="admin-section-label">Speed</div>
-    <div class="admin-speed-row">
-      <button class="admin-speed-btn active" data-speed="1">1×</button>
-      <button class="admin-speed-btn" data-speed="2">2×</button>
-      <button class="admin-speed-btn" data-speed="5">5×</button>
-      <button class="admin-speed-btn" data-speed="10">10×</button>
-      <button class="admin-speed-btn" data-speed="20">20×</button>
-    </div>
-  </div>
-
-  <div>
-    <div class="admin-section-label">Scraps</div>
-    <div class="admin-scraps-row">
-      <input class="admin-scraps-input" id="adminScrapsInput" type="number" min="0" placeholder="0" />
-      <button class="admin-scraps-set" id="adminScrapsSet">Set</button>
-    </div>
-  </div>
-
-  <div>
-    <div class="admin-section-label">Lockpicks</div>
-    <div class="admin-scraps-row">
-      <input class="admin-scraps-input" id="adminLpInput" type="number" min="1" max="10" placeholder="0" />
-      <button class="admin-scraps-set" id="adminLpAdd">Add</button>
-    </div>
-  </div>
-
-  <div>
-    <div class="admin-section-label">Spawn</div>
-    <button class="admin-btn" id="adminSpawnChest">📦 Chest</button>
-  </div>
-</div>
-
-<div class="game-wrap">
-<div class="phone">
-
-  <!-- TOP BAR -->
-  <div class="top-bar">
-    <div class="currency-chip"><span class="icon">⚙</span> <span id="scrapsTopCount">0</span></div>
-    <div class="wave-chip" id="waveChip">Wave 1</div>
-    <div class="top-bar-right">
-      <div class="currency-chip chip-clickable" id="tokenChip" style="display:none"><span class="icon">🪙</span> <span id="tokensTopCount">0</span></div>
-      <div class="currency-chip chip-clickable" id="essenceChip" style="display:none"><span class="icon">✨</span> <span id="essenceTopCount">0</span></div>
-    </div>
-  </div>
-
-  <!-- FARM MODE BANNER -->
-  <div class="farm-mode-banner" id="farmModeBanner" style="display:none">🌾 Farming — Boss awaits your challenge</div>
-
-  <!-- COMBAT AREA -->
-  <div class="combat-area" id="combatArea">
-    <div class="combat-sky-overlay"></div>
-    <div class="combat-ground"></div>
-
-    <div class="fighter hero">
-      <div class="health-bar-wrap"><div class="health-bar-fill hero-hp" id="heroHpBar"></div></div>
-      <div class="fighter-sprite">🧔</div>
-      <div class="fighter-label">Hero</div>
-    </div>
-
-    <div class="fighter enemy" id="enemyFighter">
-      <div class="enemy-hp-row">
-        <div class="health-bar-wrap"><div class="health-bar-fill enemy-hp" id="enemyHpBar"></div></div>
-        <button class="enemy-info-btn" id="enemyInfoBtn">ⓘ</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1221" />
+    <title>Emberbound</title>
+    <link rel="icon" href="assets/favicon.svg" />
+    <link rel="preload" as="image" href="assets/emberbound.png" />
+    <link rel="stylesheet" href="src/styles/main.css" />
+    <link rel="stylesheet" href="src/styles/wardrobe.css" />
+    <link rel="stylesheet" href="src/styles/trees.css" />
+    <link rel="stylesheet" href="src/styles/heroPanel.css" />
+    <link rel="stylesheet" href="src/styles/compare.css" />
+  </head>
+  <body>
+    <canvas id="night" aria-hidden="true"></canvas>
+    <header>
+      <div class="mast">
+        <h1 id="brand" aria-label="Emberbound"></h1>
+        <div id="wallet"></div>
+        <div id="tools"></div>
       </div>
-      <div class="fighter-sprite" id="enemySprite">👹</div>
-      <div class="fighter-label" id="enemyLabel">Enemy</div>
-      <div class="enemy-affix" id="enemyAffix" style="display:none"></div>
-      <div class="scrap-flash" id="scrapFlash"></div>
-    </div>
-
-    <div class="atk-flash" id="atkFlash"></div>
-    <button class="boss-challenge-btn" id="bossChallengeBtn" style="display:none">⚔ Challenge Boss!</button>
-
-    <!-- Death Knight skeletons — triangle formation -->
-    <div class="sk-minion" id="sk0" style="display:none">💀</div>
-    <div class="sk-minion" id="sk1" style="display:none">💀</div>
-    <div class="sk-minion" id="sk2" style="display:none">💀</div>
-
-    <!-- Warrior shield sprite -->
-    <div class="shield-sprite" id="shieldSprite" style="display:none">🛡</div>
-
-    <!-- Rogue Shadowstrike daggers -->
-    <div class="dagger-sprite" id="dagger0" style="display:none">🗡</div>
-    <div class="dagger-sprite" id="dagger1" style="display:none">🗡</div>
-    <div class="dagger-sprite" id="dagger2" style="display:none">🗡</div>
-
-  </div>
-
-  <!-- SKILL BAR -->
-  <div class="skill-bar" id="skillBar" style="display:none">
-    <div id="abilityRings" class="ability-rings"></div>
-    <button class="skill-plus-btn" id="skillPlusBtn" title="Skill upgrades">+</button>
-  </div>
-
-  <!-- ACTION BAR -->
-  <div class="action-bar">
-    <div class="level-display">
-      <span class="level-badge">Lv <span id="heroLevelNum">1</span></span>
-      <div class="level-info">
-        <div class="level-bar-wrap"><div class="level-bar-fill" id="levelBarFill"></div></div>
-        <div class="level-xp-count" id="levelXpCount">0 / 20 XP</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TABS -->
-  <div class="tab-bar">
-    <button class="tab-btn active" id="tabBtnGear" data-tab="gear">
-      <span class="tab-icon">⚔</span>Gear
-    </button>
-    <button class="tab-btn" data-tab="quests" style="display:none">
-      <span class="tab-icon">📋</span>Quests
-      <span class="tab-badge" id="questBadge">!</span>
-    </button>
-    <button class="tab-btn" data-tab="hero">
-      <span class="tab-icon">🧔</span>Hero
-    </button>
-    <button class="tab-btn" data-tab="classes" style="display:none">
-      <span class="tab-icon">🎭</span>Class
-    </button>
-  </div>
-
-  <!-- GEAR TAB -->
-  <div class="tab-panel active" id="tab-gear">
-    <div class="panel-scroll">
-      <div class="gear-group">
-        <div class="gear-group-label">Weapons</div>
-        <div class="gear-row" id="gear-weapons"></div>
-      </div>
-      <div class="gear-group">
-        <div class="gear-group-label">Armor</div>
-        <div class="gear-row" id="gear-armor"></div>
-      </div>
-      <div class="gear-group">
-        <div class="gear-group-label">Travel</div>
-        <div class="gear-row" id="gear-travel"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- QUESTS TAB -->
-  <div class="tab-panel" id="tab-quests">
-    <div class="panel-scroll">
-      <div class="quests-header">
-        <span class="quests-title">QUESTS</span>
-      </div>
-      <div id="questsList"></div>
-    </div>
-  </div>
-
-  <!-- HERO TAB -->
-  <div class="tab-panel" id="tab-hero">
-    <div class="panel-scroll">
-
-      <div class="hero-section">
-        <div class="hero-section-label">STAT POINTS: <span id="statPointsAvail">0</span></div>
-        <div class="stat-alloc-list" id="statAllocList"></div>
-      </div>
-
-      <div class="hero-section">
-        <div class="hero-section-label">Combat Stats</div>
-        <div class="stat-row">
-          <span class="stat-icon">❤</span>
-          <span class="stat-name">Health</span>
-          <span class="stat-val" id="statHp">60</span>
+    </header>
+    <main>
+      <section class="field" aria-label="Battle">
+        <div id="location"></div>
+        <div class="picture">
+          <canvas
+            id="world"
+            width="1774"
+            height="887"
+            aria-label="A knight battles on the road beside your traveling forge"
+          ></canvas>
+          <div id="loot" aria-hidden="true"></div>
         </div>
-        <div class="stat-row">
-          <span class="stat-icon">⚔</span>
-          <span class="stat-name">Attack</span>
-          <span class="stat-val" id="statAtk">5</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-icon">⚡</span>
-          <span class="stat-name">Atk Speed</span>
-          <span class="stat-val" id="statAtkSpeed">1.50s</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-icon">🛡</span>
-          <span class="stat-name">Defense</span>
-          <span class="stat-val" id="statDef">0</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-icon">💚</span>
-          <span class="stat-name">HP Regen</span>
-          <span class="stat-val" id="statRegen">0 /s</span>
-        </div>
-        <div class="stat-row" id="statCritRow" style="display:none">
-          <span class="stat-icon">🎯</span>
-          <span class="stat-name">Crit Chance</span>
-          <span class="stat-val" id="statCrit">0%</span>
-        </div>
-      </div>
+        <div id="health"></div>
 
-    </div>
-  </div>
-
-  <!-- CLASSES TAB -->
-  <div class="tab-panel" id="tab-classes">
-    <div class="panel-scroll">
-      <div id="classesPanel"></div>
-    </div>
-  </div>
-
-  <!-- FORGE BAR -->
-  <div class="forge-bar">
-    <button class="review-btn" id="reviewBtn" disabled>📦 <span id="reviewCount">0</span></button>
-    <div class="forge-btn-wrap" id="forgeBtnWrap">
-      <button class="forge-btn disabled" id="forgeBtn">
-        <span class="forge-btn-content">
-          <span class="forge-icon">🔨</span>
-          <span>FORGE</span>
-        </span>
-        <span class="forge-cost"><span class="icon">⚙</span><span id="forgeCostNum">1</span><span class="forge-lock-icon" id="forgeLockIcon" style="display:none">🔒</span></span>
-      </button>
-      <span class="flp-badge" id="flpBadge">⬆</span>
-    </div>
-    <button class="auto-forge-btn" id="autoForgeBtn">AUTO</button>
-  </div>
-
-</div><!-- end phone -->
-
-<div class="br-stack">
-  <div class="br-gear-row">
-    <div class="gear-help-panel" id="gearHelpPanel">
-      <div class="gh-title"></div>
-      <div class="gh-desc"></div>
-    </div>
-  </div>
-  <div class="br-forge-row">
-   <div class="afs-col">
-    <div class="gear-info-popup" id="gearInfoPopup"></div>
-    <div class="afs-panel" id="afsPanel">
-      <div class="afs-title">Auto-discard</div>
-      <label class="afs-row">
-        <input type="checkbox" id="afsDiscardWorse" checked>
-        Worse than equipped
-      </label>
-      <label class="afs-row">
-        <input type="checkbox" id="afsDiscardEqual">
-        Equal to equipped
-      </label>
-      <div class="afs-row" style="cursor:default;opacity:0.55;font-size:10px;letter-spacing:0.5px">Always discard:</div>
-      <div class="afs-tiers">
-        <label class="afs-tier" style="color:var(--tier-d)"><input type="checkbox" id="afsDiscardTierD"> D</label>
-        <label class="afs-tier" style="color:var(--tier-c)"><input type="checkbox" id="afsDiscardTierC"> C</label>
-        <label class="afs-tier" style="color:var(--tier-b)"><input type="checkbox" id="afsDiscardTierB"> B</label>
-        <label class="afs-tier" style="color:var(--tier-a)"><input type="checkbox" id="afsDiscardTierA"> A</label>
-        <label class="afs-tier" style="color:var(--tier-s)"><input type="checkbox" id="afsDiscardTierS"> S</label>
-      </div>
-    </div>
-   </div>
-    <div class="flp-panel" id="flpPanel">
-      <div class="afs-title">Forge Level <span id="flpLevel">1</span></div>
-      <table class="flp-table">
-        <thead>
-          <tr><th>Tier</th><th>Now</th><th>Next</th></tr>
-        </thead>
-        <tbody id="flpTiers"></tbody>
-      </table>
-      <button class="flp-upgrade-btn" id="flpUpgradeBtn">Upgrade <span class="icon">✨</span><span id="flpCost">6</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- LOCKPICK EXTRA SIDEBAR (further left) -->
-<div class="lp-extra">
-  <div class="lp-hud" id="lpHud">
-    <div class="lp-hud-row">
-      <span style="font-size:16px">📌</span>
-      <span class="lp-hud-label">Lockpicks</span>
-      <span class="lp-count" id="lpTopCount">3</span>
-    </div>
-    <button class="lp-auto-btn" id="lpAutoBtn">⚡ AUTO-OPEN</button>
-  </div>
-  <div class="lp-panel" id="lpPanel">
-    <div class="lp-title">🔒 Treasure Chest</div>
-    <canvas id="lpCanvas" width="180" height="180"></canvas>
-    <div class="lp-picks" id="lpPicks"></div>
-    <button class="lp-turn-btn" id="lpTurnBtn">Turn Lock</button>
-    <div class="lp-hint" id="lpHint">Click the lock to position your pick</div>
-  </div>
-</div>
-
-<!-- LEFT SIDEBAR (journey + map) -->
-<div class="lp-sidebar">
-  <div class="journey-panel" id="journeyPanel">
-    <div class="journey-header">Your Journey</div>
-    <div class="milestone-goal" id="journeyNextGoal" style="display:none"></div>
-  </div>
-  <div class="map-panel" id="mapPanel"></div>
-</div>
-
-<!-- RIGHT SIDEBAR -->
-<div class="rp-sidebar">
-  <div class="enemy-info-panel" id="enemyInfoPanel"></div>
-  <div class="token-panel" id="tokenPanel"></div>
-  <div class="essence-panel" id="essencePanel"></div>
-</div>
-
-<!-- SKILL TREE SIDEBAR (to the right of rp-sidebar) -->
-<div class="skill-tree-sidebar">
-  <div class="skill-tree-panel" id="skillTreePanel"></div>
-</div>
-
-</div><!-- end game-wrap -->
-
-<!-- NEW ITEM OVERLAY -->
-<div class="overlay" id="overlay">
-  <div class="item-panel">
-    <button class="btn-keep" id="btnKeep">✕</button>
-    <div class="item-panel-header">
-      <div class="item-new-label">New Item Found!</div>
-      <div class="item-name" id="itemName"></div>
-      <span id="itemArmorType" style="display:none"></span>
-    </div>
-    <span class="item-icon-big" id="itemIcon"></span>
-    <div class="item-stats-row">
-      <div class="item-stat">
-        <div class="item-stat-val" id="itemStatVal"></div>
-        <div class="item-stat-lbl" id="itemStatLbl"></div>
-      </div>
-      <div class="item-stat">
-        <div class="item-stat-val" style="color:var(--brown-pale)">vs</div>
-        <div class="item-stat-lbl">Equipped</div>
-      </div>
-      <div class="item-stat">
-        <div class="item-stat-val" id="equippedStatVal"></div>
-        <div class="item-stat-lbl" id="equippedStatLbl"></div>
-      </div>
-    </div>
-    <div class="item-panel-btns">
-      <button class="btn-equip" id="btnEquip">✓ Equip</button>
-      <button class="btn-drop"  id="btnDrop">✗ Drop</button>
-    </div>
-    <div class="item-panel-reforge">
-      <button class="btn-reforge" id="btnReforge">↺ Reforge <span class="reforge-cost">(2 scraps)</span></button>
-    </div>
-  </div>
-</div>
-
-<script type="module" src="src/main.js"></script>
-</body>
+        <div id="abilities"></div>
+      </section>
+      <section class="workshop" aria-label="Workshop">
+        <nav id="tabs"></nav>
+        <div id="work"></div>
+        <div id="tray"></div>
+      </section>
+    </main>
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <div id="sheetBar"></div>
+      <div id="content" tabindex="-1"></div>
+    </dialog>
+    <div id="announcements" class="sr-only" role="status"></div>
+    <aside id="notice" hidden>
+      <span id="notice-message"></span>
+      <button type="button" id="dismiss-notice" aria-label="Dismiss notification">×</button>
+    </aside>
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>
