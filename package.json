@@ -1,16 +1,12 @@
 {
-  "name": "idle-web",
-  "version": "1.0.0",
+  "name": "emberbound",
+  "version": "0.1.0",
   "type": "module",
+  "private": true,
   "scripts": {
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
-    "format": "prettier --write src/",
-    "format:check": "prettier --check src/"
-  },
-  "devDependencies": {
-    "eslint": "^9.0.0",
-    "globals": "^15.0.0",
-    "prettier": "^3.0.0"
+    "start": "node serve.mjs",
+    "test": "node --test",
+    "build:pages": "node scripts/build-pages.mjs",
+    "balance": "node scripts/balance-sim.mjs --full"
   }
 }
