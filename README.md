@@ -57,3 +57,7 @@ node scripts/balance-sim.mjs --full
 ```
 
 The simulation runs 100 seeded journeys using the combat and crafting code. Its clock skips time spent reading menus or making decisions. The cover shows a recorded encounter. [View the original pixel illustration](assets/emberbound.png).
+
+### License
+
+Emberbound’s game code and development tools are available under the [MIT License](LICENSE). See [ASSETS.md](ASSETS.md) for artwork, music and sound effects.
