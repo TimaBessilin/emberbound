@@ -1,7 +1,5 @@
 <h1 align="center"><img src="assets/wordmark.svg" alt="Emberbound" width="743"></h1>
 
-<p align="center"><a href="https://timabessilin.github.io/emberbound/"><strong>Play Emberbound</strong></a></p>
-
 <p align="center">
   <a href="https://timabessilin.github.io/emberbound/"><img src="assets/road.gif" width="743" alt="The smith hammers out Emberblade as the knight faces a goblin and its king."></a>
 </p>
