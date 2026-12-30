@@ -15,6 +15,7 @@ dialog:is([data-screen='tree'], [data-screen='skills']) #content > .balance {
   align-items: stretch;
 }
 .ar-summary,
+.ar-trait,
 .ar-summary strong,
 .ar-heading {
   display: flex;
@@ -28,6 +29,17 @@ dialog:is([data-screen='tree'], [data-screen='skills']) #content > .balance {
   font-size: 14px;
   padding-bottom: 13px;
   border-bottom: 1px solid var(--line);
+}
+.ar-trait {
+  color: var(--cream);
+  white-space: nowrap;
+  gap: 7px;
+  font-size: 16px;
+}
+.ar-passive {
+  flex: 1;
+  line-height: 1.36;
+  margin-inline: 4px 9px;
 }
 .ar-summary strong {
   gap: 7px;
@@ -273,13 +285,24 @@ dialog:is([data-screen='tree'], [data-screen='skills']) #content > .balance {
   .ar-summary {
     font-size: 12px;
     padding-bottom: 8px;
+    flex-wrap: wrap;
+    row-gap: 3px;
   }
   .ar-summary strong {
     font-size: 14px;
     gap: 5px;
   }
+  .ar-trait {
+    font-size: 14px;
+  }
+  .ar-passive {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
   .ar-summary svg {
     width: 20px;
+    height: 20px;
   }
   .ar-node {
     gap: 5px;

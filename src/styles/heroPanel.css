@@ -2,12 +2,17 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   height: 100%;
+}
+@media (min-width: 811px) {
+  .hero-panel {
+    container: hero / size;
+  }
 }
 .hero-id {
   display: grid;
-  grid-template-columns: 22% minmax(0, 1fr);
+  grid-template-columns: min(24%, 96px) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
 }
@@ -18,8 +23,9 @@
 }
 .hero-title,
 .hero-exp,
-.hero-branch span,
-.train-stat span {
+.hero-gear,
+.attribute > span,
+.hero-combat dt {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -31,7 +37,9 @@
   margin-left: auto;
   color: var(--gold);
   font-size: 14px;
+  min-width: 44px;
   min-height: 44px;
+  white-space: nowrap;
 }
 .hero-exp {
   justify-content: space-between;
@@ -53,104 +61,119 @@
   background: #40b596;
   border-top: 2px solid var(--teal);
 }
-.hero-training {
-  padding-bottom: 14px;
-  border-block: 1px solid var(--line);
+.hero-gear {
+  margin-top: 8px;
+  font-size: 13px;
+  gap: 12px;
+  color: var(--mist);
 }
-.hero-training .hero-title b {
-  font-size: 14px;
-  color: var(--teal);
+.hero-gear b {
+  color: var(--cream);
+  white-space: nowrap;
 }
-.hero-choices,
-.hero-paths {
-  display: grid;
-  gap: 7px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.hero-panel .train-stat,
-.hero-branch {
+.attributes {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 2px 10px;
-  border-radius: 4px;
-  border: 1px solid #526889;
-  background: #21344e;
-  box-shadow: inset 0 -3px #101d32;
+  flex: 2;
+  border-block: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.attributes .hero-title b {
+  color: var(--gold);
+  font: bold 17px Georgia, serif;
+}
+.hero-choices {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(46px, 1fr));
+  flex: 1;
+}
+.attribute {
+  display: grid;
+  grid-template-columns: minmax(77px, 1fr) auto 18px 59px 44px;
+  gap: 6px;
+  align-items: center;
   font-size: 14px;
+  font-weight: 600;
 }
-.train-stat b {
-  font:
-    bold 21px/1.2 Georgia,
-    serif;
+.hero-ledger .attributes {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.hero-ledger .hero-choices {
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+}
+.hero-ledger .attribute.passive {
+  grid-template-columns: 1fr auto;
+  padding-right: 4px;
+}
+.hero-ledger .attribute:first-child,
+.attribute + .attribute {
+  border-top: 1px solid #283a51;
+}
+.attribute > svg {
+  margin: auto;
+  color: #96aec7;
+}
+.attribute b, .attribute em {
+  font-size: 16px;
   color: var(--cream);
+  text-align: right;
 }
-.train-stat em {
-  font:
-    bold 13px/1.3 system-ui,
-    sans-serif;
+.attribute em {
+  font-style: normal;
+  color: var(--mist);
+  font-weight: 600;
+  grid-column: -3;
+  text-align: left;
+}
+.can-spend em {
   color: var(--teal);
 }
-.hero-panel .train-stat:enabled {
-  background: #264245;
-  border-color: #61cbb2;
-  box-shadow: inset 0 -3px #142d34;
-}
-.hero-panel .train-stat:disabled {
-  background: #0d192a;
-  border-color: #30425b;
-  color: #c1d2e3;
-  box-shadow: none;
-}
-.train-stat:disabled em {
-  color: #a6bad2;
-}
-.hero-branch {
-  min-width: 0;
-  gap: 2px;
-  line-height: 1.3;
-  font-size: 13px;
-}
-.path-icon {
+.add-point {
+  width: 44px;
+  height: 44px;
   position: relative;
-  margin-bottom: 2px;
+  isolation: isolate;
+  color: #361702;
 }
-.path-icon svg + svg {
+.add-point::before {
+  content: '';
   position: absolute;
-  bottom: -2px;
-  right: -6px;
-  filter: drop-shadow(-1px -1px #07101f);
+  inset: 4px;
+  z-index: -1;
+  background: linear-gradient(#ffc25f, #f59039);
+  box-shadow: inset 0 3px #ffe39b, inset 0 -3px #af4c1f;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
 }
-.hero-branch:hover,
-.hero-branch:focus-visible {
-  background: #304766;
-  border-color: var(--cream);
+.add-point:disabled::before {
+  background: #1e3046;
+  box-shadow: inset 0 2px #364961, inset 0 -3px #0d1523;
 }
-.hero-branch.available {
-  border-color: #cf9655;
+.hero-combat {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--mist);
 }
-#work .hero-branch.available small {
-  color: var(--gold);
+.hero-combat > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
 }
-.hero-branch small {
-  font-size: 12px;
-  font-weight: 550;
+.hero-combat dd {
+  margin: 0;
+  color: var(--light);
+  font-weight: 700;
+  white-space: nowrap;
 }
-@media (max-width: 380px), (min-width: 811px) and (max-width: 1200px) {
-  #work .hero-branch small {
-    font-size: 11px;
-  }
-}
-@media (max-width: 350px) {
-  .hero-paths {
-    gap: 4px;
-  }
-  #work .hero-branch {
-    font-size: 12px;
-  }
-  #work .hero-branch small {
-    font-size: 10px;
-  }
+.hero-combat > div:first-child {
+  color: var(--light);
+  font-weight: 650;
 }
 .hero-attributes .row {
   padding: 7px 0;
@@ -162,123 +185,162 @@
 .hero-attributes ~ button {
   margin-top: 16px;
 }
-@media (max-width: 810px) {
-  .hero-panel {
-    height: auto;
-    gap: 9px;
-  }
-  .hero-id {
-    grid-template-columns: 64px 1fr;
-  }
-  .hero-training {
-    padding-bottom: 9px;
-  }
-  .hero-panel .train-stat {
-    padding: 5px 2px 7px;
-    gap: 2px;
-  }
-  .hero-branch {
-    padding: 6px 2px 8px;
-  }
-}
-@media (max-width: 365px), (min-width: 811px) and (max-width: 1100px) {
-  .hero-title button,
-  .hero-panel .train-stat,
-  .hero-branch {
-    font-size: 13px;
-  }
-  .hero-panel .hero-title h2 {
-    font-size: 18px;
-  }
-  .hero-id,
-  .hero-branch span,
-  .train-stat span {
-    gap: 4px;
-  }
-}
 
-.hero-training .hero-title {
-  min-height: 39px;
+/* Three attribute crests, each with one persistent upgrade control. */
+.hero-crests .hero-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto;
+  gap: 6px;
+}
+.hero-crests .attribute {
+  display: flex;
+  flex-direction: column;
   justify-content: space-between;
+  gap: 3px;
+  border: 0;
+  background: linear-gradient(180deg, #27384d, #16243a 75%, transparent);
+  padding-top: 6px;
+  box-shadow: inset 0 2px #72869f;
+  clip-path: var(--edge);
 }
-@media (max-width: 810px) {
-  .hero-training .hero-title {
-    min-height: 33px;
-  }
+.hero-crests .attribute > span {
+  flex-direction: column;
+  gap: 2px;
+  color: var(--mist);
+}
+.hero-crests .attribute b {
+  font: bold 21px/1.2 Georgia, serif;
+}
+.hero-crests .attribute em {
+  font-size: 13px;
+}
+.hero-crests .add-point {
+  width: 100%;
+}
+.hero-crests .add-point::before {
+  inset: 4px 9px;
 }
 
-/* Size to the usable space below the tabs, including the short laptop layout.
-   Phones have an auto-height panel, so leave their separate Stats view intact. */
-.hero-combat {
-  display: none;
-  margin: 0;
+/* A full figure on a split pennant, followed by inline attributes. */
+.hero-standard .hero-id {
+  grid-template-columns: min(31%, 120px) minmax(0, 1fr);
 }
-@media (min-width: 811px) {
-  .hero-panel {
-    container: hero / size;
-  }
+.hero-banner {
+  position: relative;
+  isolation: isolate;
 }
-@container hero (min-height: 430px) {
-  .hero-title [data-do='stats'] {
-    display: none;
-  }
-  .hero-id .hero-title {
-    margin-bottom: 6px;
-  }
-  .hero-combat {
-    display: grid;
-    flex: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 16px;
-    align-items: center;
-    font-size: 13px;
-    color: var(--mist);
-  }
-  .hero-combat dt {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 550;
-  }
-  .hero-combat dd {
-    margin: 0 0 0 28px;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--cream);
-  }
+.hero-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 10% 5%;
+  background: linear-gradient(90deg, #502336 8%, #ac593b 8% 11%, #6b2833 11% 89%, #ac593b 89% 92%, #502336 92%);
+  border-top: 4px solid #d8a263;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);
+  z-index: -1;
 }
-@container hero (min-height: 430px) and (max-height: 504px) {
-  .hero-training {
-    padding-block: 4px 12px;
+.hero-figure {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px #050b15);
+}
+.hero-standard .attribute {
+  grid-template-columns: minmax(85px, 1fr) auto 70px 44px;
+}
+.hero-standard .attribute em {
+  text-align: center;
+  font-size: 14px;
+}
+@container hero (min-height: 504px) {
+  .hero-crests .attribute > span svg {
+    width: 36px;
+    height: 36px;
   }
-  .hero-training .hero-title {
-    margin-bottom: 1px;
+  .hero-crests .attribute > span {
+    gap: 5px;
   }
-  .hero-panel .train-stat,
-  .hero-panel .hero-branch {
-    padding-block: 9px;
+  .hero-crests .attribute b {
+    font-size: 23px;
   }
 }
-@container hero (min-height: 505px) {
+@container hero (min-height: 467px) {
   .hero-combat {
     grid-template-columns: 1fr;
-    grid-template-rows: repeat(4, 1fr);
-    gap: 0;
-    max-height: 200px;
     font-size: 14px;
-    align-items: stretch;
   }
   .hero-combat > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline: 3px;
+    height: 100%;
   }
   .hero-combat > div + div {
     border-top: 1px solid #27384d;
   }
-  .hero-combat dt {
-    gap: 11px;
+}
+@container hero (max-height: 472px) {
+
+  .hero-gear {
+    margin-top: 5px;
   }
+  .hero-standard .hero-id {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .hero-crests .attribute {
+    gap: 0;
+  }
+  .hero-crests .attribute > span {
+    flex-direction: row;
+  }
+}
+@container hero (max-width: 344px) {
+  .hero-id, .hero-standard .hero-id { gap: 6px }
+  .hero-panel .hero-id h2 { font-size: 17px }
+  .hero-title button { font-size: 13px }
+  .hero-exp { font-size: 12px }
+  .hero-standard .hero-id { grid-template-columns: min(27%, 88px) minmax(0, 1fr) }
+  .attribute { gap: 4px }
+  .attribute b, .attribute em { font-size: 14px }
+  .attribute > span { gap: 4px }
+  .hero-combat {
+    font-size: 12px;
+    column-gap: 9px;
+  }
+  .hero-combat dt { gap: 3px }
+  .hero-gear { gap: 7px; font-size: 12px }
+}
+@media (max-width: 810px) {
+  .hero-panel {
+    height: auto;
+    gap: 9px;
+    container: hero / inline-size;
+  }
+
+  .hero-combat {
+    row-gap: 7px;
+  }
+  .hero-combat dt { gap: 3px }
+}
+@media (max-width: 365px), (min-width: 811px) and (max-width: 1000px) {
+  .hero-combat { font-size: 12px }
+  .hero-combat dt svg { display: none }
+  .hero-id { gap: 6px }
+  .hero-exp, .hero-gear { font-size: 12px; gap: 6px }
+  .hero-panel .hero-title h2 { font-size: 17px }
+  .attribute { font-size: 13px }
+  .hero-ledger .attribute { grid-template-columns: minmax(71px, 1fr) auto 16px 52px 44px }
+  .attribute b, .attribute em { font-size: 14px }
+  .hero-crests .attribute b { font-size: 17px }
+  .hero-crests .attribute > span { gap: 2px }
+}
+
+
+@container hero (max-height: 451px) {
+  .hero-ledger .hero-title button { min-height: 36px }
+  .hero-ledger .add-point {
+    height: 100%;
+    max-height: 44px;
+    width: auto;
+    aspect-ratio: 1;
+    justify-self: end;
+  }
+}
+@media (max-width: 810px) {
+  .hero-ledger .hero-choices { grid-template-rows: repeat(7, 46px) }
 }

@@ -1,0 +1,143 @@
+#location .march:has(.boss-intent)::after {
+  content: none;
+}
+.boss-intent {
+  position: relative;
+  container-type: inline-size;
+  flex: none;
+  height: 44px;
+  width: 100%;
+  gap: 8px;
+  background: #101c30ed;
+  box-shadow: inset 0 0 0 2px #415573;
+  color: var(--cream);
+  clip-path: var(--edge);
+  padding: 0 12px 2px;
+  text-align: left;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.boss-intent svg,
+.boss-details svg {
+  margin: -8px;
+}
+.boss-intent small {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  color: #c1d3e6;
+}
+.boss-intent > span:first-of-type {
+  margin-right: auto;
+}
+.intent-power {
+  font: 700 13px Menlo, monospace;
+}
+@container (width < 225px) {
+  .intent-power {
+    display: none;
+  }
+}
+.boss-intent > span:last-child {
+  color: var(--mist);
+  font-size: 20px;
+}
+.boss-intent > * {
+  pointer-events: none;
+}
+.boss-intent::after {
+  content: '';
+  position: absolute;
+  width: var(--strength);
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--gold);
+}
+.boss-intent.imminent {
+  background: #411e26;
+  box-shadow: inset 0 0 0 2px #b9492d;
+}
+.boss-intent.imminent .intent-power,
+.boss-intent.imminent small {
+  color: #ffb574;
+}
+.boss-intent.imminent i {
+  background: #ff743a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boss-intent.imminent svg {
+    animation: boss-glow 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes boss-glow {
+    to { filter: drop-shadow(0 0 4px #ff8139); }
+  }
+}
+@media (max-width: 480px), (min-width: 811px) and (max-width: 980px) {
+  .boss-intent {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .boss-intent small {
+    font-size: 11px;
+  }
+  .boss-intent svg {
+    width: 36px;
+    height: 36px;
+    margin: -6px;
+  }
+}
+.boss-details {
+  margin-top: 15px;
+}
+.boss-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold);
+}
+.boss-details > div > span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--mist);
+}
+#content .boss-details p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+/* A narrow battle column can also occur beside the desktop workshop.
+   Keep both bars level when long boss names share the row with late-game HP. */
+@media (min-width: 481px) {
+  #health {
+    container-type: inline-size;
+  }
+  @container (max-width: 670px) {
+    #health .meter > div:first-child {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      margin-bottom: 4px;
+      line-height: 1.15;
+    }
+    #health .opponent .meter > div:first-child {
+      align-items: flex-end;
+    }
+    #health .meter b {
+      font-size: 14px;
+    }
+    #health .meter span {
+      font-size: 11px;
+    }
+  }
+}
+
+#content .boss-details .blood-move {
+  background: #412032;
+  border-left: 3px solid #ed8954;
+  color: #ffded0;
+  padding: 8px 12px;
+}
+.blood-move strong, #content strong.road-risk, .boss-intent .road-risk { color: var(--road-risk) }

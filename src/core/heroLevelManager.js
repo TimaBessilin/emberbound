@@ -10,7 +10,8 @@ class HeroLevelManager {
   }
 
   xpForLevel(lvl) {
-    return Math.round(20 * Math.pow(1.18, lvl - 1))
+    // From level 25 each new point asks for 100 extra XP, even on long journeys.
+    return Math.round(20 * 1.18 ** (Math.min(lvl, 25) - 1)) + Math.max(0, lvl - 25) * 100
   }
 
   addXp(amount) {
@@ -34,6 +35,19 @@ class HeroLevelManager {
     gameManager.emit('heroLevelChanged')
   }
 
+  get spentPoints() {
+    return this.stats.power + this.stats.vitality + this.stats.quickness
+  }
+
+  respec() {
+    const refund = this.spentPoints
+    if (!refund) return 0
+    this.stats = { power: 0, vitality: 0, quickness: 0 }
+    this.statPoints += refund
+    gameManager.emit('heroLevelChanged')
+    return refund
+  }
+
   getAttackBonus() {
     return this.stats.power * 4
   }
@@ -55,14 +69,16 @@ class HeroLevelManager {
 
   loadState(data) {
     if (!data) return
-    if (typeof data.level === 'number') this.level = data.level
-    if (typeof data.xp === 'number') this.xp = data.xp
+    if (Number.isSafeInteger(data.level) && data.level > 0) this.level = data.level
+    if (Number.isFinite(data.xp) && data.xp >= 0) this.xp = data.xp
     if (typeof data.statPoints === 'number') this.statPoints = data.statPoints
     if (data.stats) {
       if (typeof data.stats.power === 'number') this.stats.power = data.stats.power
       if (typeof data.stats.vitality === 'number') this.stats.vitality = data.stats.vitality
       if (typeof data.stats.quickness === 'number') this.stats.quickness = data.stats.quickness
     }
+    // Older saves can already afford levels at the new rate.
+    if (this.xp >= this.xpForLevel(this.level)) this.addXp(0)
   }
 }
 

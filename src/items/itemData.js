@@ -190,11 +190,23 @@ export const UNIQUE_ITEMS = {
     values: [7, 11, 17, 26, 41],
     description: 'Lose 20% max HP for a 30% chance to double a normal hit.',
   },
+  bloodaxe: {
+    type: 'leftHand', name: 'Blood Axe', values: [10, 17, 28, 45, 72],
+    description: 'Heal for 7% of damage dealt.',
+  },
+  spear: {
+    type: 'leftHand', name: 'Dawnspear', values: [9, 16, 26, 42, 67],
+    description: 'Deal 60% more damage above half enemy HP.',
+  },
+  maul: {
+    type: 'leftHand', name: 'Stonebreaker', values: [12, 20, 32, 50, 80],
+    description: 'Every second hit doubles. +100 ms hit delay.',
+  },
   hammer: {
     type: 'leftHand',
     name: 'Frost Hammer',
     values: [11, 19, 30, 47, 75],
-    description: 'Enemies take 40% longer between attacks.',
+    description: 'Enemy attack delay +40% (+10% on bosses). Your swing takes 25 ms longer.',
   },
 }
 

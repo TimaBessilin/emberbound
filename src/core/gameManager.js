@@ -1,7 +1,9 @@
 import { equipmentManager } from '../items/equipmentManager.js'
-import { rollTierForForgeLevel } from '../items/itemData.js'
+import { prng } from './prng.js'
+import { rollTierForForgeLevel, TIER_ORDER } from '../items/itemData.js'
 import { EventEmitter } from './eventEmitter.js'
-import { BALANCE } from './balance.js'
+import { rekindle } from './reforgeJourney.js'
+import { BALANCE, LAST_WAVE } from './balance.js'
 
 const BASE_MAX_SCRAPS = 10
 
@@ -11,6 +13,7 @@ class GameManager extends EventEmitter {
     this.scraps = 0
     this.wave = 1
     this.maxWave = 1
+    this.roadCleared = false
     this.essence = 0
     this.forgeLevel = 1
     this.pityCounter = 0
@@ -20,7 +23,6 @@ class GameManager extends EventEmitter {
     // A trip back to an earlier area must not silently retry a lost encounter.
     this.failedBosses = new Set()
     this.retryWave = 0
-    this.lockpicks = 3
   }
 
   get maxScraps() {
@@ -42,13 +44,20 @@ class GameManager extends EventEmitter {
     return true
   }
 
-  rollForgeTier() {
-    let tier = rollTierForForgeLevel(this.forgeLevel)
+  rollForgeTier(extraChance = 0) {
+    const level = this.forgeLevel + rekindle.forgeBonus
+    let tier = rollTierForForgeLevel(level)
+    // Mastery uses the same unlocked tiers. Count only the winning result
+    // towards the bad-luck guarantee, once per paid item.
+    if (extraChance > 0 && prng() * 100 < extraChance) {
+      const extra = rollTierForForgeLevel(level)
+      if (TIER_ORDER.indexOf(extra) > TIER_ORDER.indexOf(tier)) tier = extra
+    }
     if (tier === 'D') {
       this.pityCounter++
       if (this.pityCounter >= BALANCE.FORGE_PITY_LIMIT) {
         this.pityCounter = 0
-        tier = rollTierForForgeLevel(this.forgeLevel, { excludeD: true })
+        tier = rollTierForForgeLevel(level, { excludeD: true })
       }
     } else {
       this.pityCounter = 0
@@ -95,8 +104,13 @@ class GameManager extends EventEmitter {
     this.emit('waveChanged', this.wave)
   }
 
+  get atSummit() {
+    return this.roadCleared && this.wave === LAST_WAVE
+  }
+
   nextWave() {
-    this.wave++
+    if (this.wave === LAST_WAVE) this.roadCleared = true
+    else this.wave++
     if (this.wave > this.maxWave) this.maxWave = this.wave
     this.emit('waveChanged', this.wave)
   }
@@ -115,10 +129,6 @@ class GameManager extends EventEmitter {
 
   fireEquipChanged() {
     this.emit('equipChanged')
-  }
-
-  fireChestKilled(wave) {
-    this.emit('chestKilled', wave)
   }
 
   addTokens(n) {
@@ -151,18 +161,6 @@ class GameManager extends EventEmitter {
   setScraps(n) {
     this.scraps = Math.min(this.maxScraps, Math.max(0, n))
     this.emit('scrapsChanged', this.scraps)
-  }
-
-  addLockpicks(n) {
-    this.lockpicks = Math.min(10, this.lockpicks + n)
-    this.emit('lockpicksChanged', this.lockpicks)
-  }
-
-  spendLockpick() {
-    if (this.lockpicks <= 0) return false
-    this.lockpicks--
-    this.emit('lockpicksChanged', this.lockpicks)
-    return true
   }
 }
 

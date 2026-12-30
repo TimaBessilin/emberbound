@@ -17,7 +17,7 @@ createServer(async (req, res) => {
   if (path === '/audio.json') {
     const names = await readdir(new URL('./assets/audio/', import.meta.url)).catch(() => [])
     const tracks = names
-      .filter((s) => /^(music|fire|forge|hit|win|ui)\.mp3$/.test(s))
+      .filter((s) => /^(music(?:-whisperwood|-caverns|-ruins|-abyss)?|fire|forge|hit|win|ui)\.mp3$/.test(s))
       .map((s) => s.slice(0, -4))
     res
       .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })

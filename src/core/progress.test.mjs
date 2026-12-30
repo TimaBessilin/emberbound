@@ -9,7 +9,6 @@ import { itemBox } from '../items/itemBox.js'
 import { enemy } from '../combat/enemy.js'
 import { hero } from '../combat/hero.js'
 import { heroAutoAttack as attacks } from '../combat/heroAutoAttack.js'
-import { lockpickGame as lock } from '../combat/lockpickGame.js'
 
 import { journey, saveManager, restReward } from './saveManager.js'
 import { heroLevelManager as levels } from './heroLevelManager.js'
@@ -38,12 +37,14 @@ function memoryStorage(t) {
 
 beforeEach((t) => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'] })
+  t.mock.method(performance, 'now', () => Date.now())
   game.failedBosses.clear()
   game.exitFarmMode()
   journey.failed = 0
+  journey.pending = null
+  game.roadCleared = false
   game.setWave(5)
   game.maxWave = 5
-  game.lockpicks = 3
   game.essence = 0
   game.scraps = 0
   game.forgeLevel = 1
@@ -151,7 +152,7 @@ test('older saves distinguish unopened gates, farm after defeat and an active re
   assert.ok(enemy.isBoss && !game.farmMode.active)
 })
 
-test('leaving mid-fight restarts both sides without awarding a victory, including an Abyss rematch', (t) => {
+test('leaving mid-fight restarts both sides without awarding a victory, including a rematch at the growth breakpoint', (t) => {
   memoryStorage(t)
   game.setWave(140)
   game.maxWave = 140
@@ -213,16 +214,17 @@ test('a shield adds defense, Thornmail reflects raw attack on damage taken', (t)
   assert.equal(hero.defense, shield.value)
   assert.equal(attacks.damage, 5)
   equip(generateUnique('thornmail'))
+  const raw = Math.round(enemy.attack * enemy.mechanics.preview.multiplier)
   t.mock.timers.tick(2000)
   assert.ok(hero.hp < hero.maxHp)
-  assert.equal(enemy.maxHp - enemy.hp, Math.round(enemy.attack * 0.6))
+  assert.equal(enemy.maxHp - enemy.hp, Math.round(raw * 0.6))
 })
 
 test('Frost Hammer rescales the remaining attack time and daggers double every third hit', (t) => {
   t.mock.timers.tick(1000)
   equip(generateUnique('hammer'))
-  assert.equal(enemy.attackInterval, 2800)
-  t.mock.timers.tick(1399)
+  assert.equal(enemy.attackInterval, 2200)
+  t.mock.timers.tick(1099)
   assert.equal(hero.hp, hero.maxHp)
   t.mock.timers.tick(1)
   assert.ok(hero.hp < hero.maxHp)
@@ -270,6 +272,9 @@ test('an active Warrior shield blocks damage and cannot be recast by changing eq
   assert.ok(classes.activateAbility())
   assert.ok(classes.checkShieldBlock())
   equip(generateUnique('crown'))
+  equip({ ...generate('boots', 'D'), armorType: 'light' })
+  assert.equal(classes.selectedClass, 'warrior')
+  equip({ ...generate('coat', 'D'), armorType: 'light' })
   assert.equal(classes.selectedClass, null)
   assert.equal(classes.checkShieldBlock(), false)
   equip({ ...generate('helmet', 'D'), armorType: 'heavy' })
@@ -277,37 +282,37 @@ test('an active Warrior shield blocks damage and cannot be recast by changing eq
   assert.equal(classes.activateAbility(), false)
 })
 
-test('solving a chest delivers one valid item and starts the next boss', () => {
-  game.setWave(4)
-  enemy.spawnChest(4)
-  enemy.takeDamage(enemy.hp)
-  assert.equal(enemy.travelToWave(1), false)
-  lock.start(4)
-  lock.setPickAngle(lock.sweetSpot - 2 * Math.PI)
-  assert.equal(lock.turn(), 'success')
-  const items = []
-  const off = game.on('chestItem', (item) => items.push(item))
-  lock.resolve()
-  lock.resolve()
-  off()
-  assert.equal(items.length, 1)
-  assert.equal(items[0].tier, 'C')
-  assert.ok(items[0].value > 0)
-  assert.equal(game.wave, 5)
-  assert.ok(!game.farmMode.active && enemy.isBoss)
-})
-
-test('automatic lockpicking stores success in the box and skips exhausted locks', (t) => {
+test('a high-level forge never interrupts the road to a boss, even on the lowest roll', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  game.forgeLevel = 10
   game.setWave(1)
   enemy.start()
-  t.mock.method(Math, 'random', () => 0.25)
-  lock.autoOpen(1)
-  assert.equal(itemBox.getAll().length, 1)
-  assert.equal(game.wave, 2)
-  game.lockpicks = 0
-  lock.autoOpen(2)
-  assert.equal(game.wave, 3)
-  assert.equal(itemBox.getAll().length, 1)
+  for (let wave = 1; wave < 5; wave++) {
+    assert.equal(enemy.wave, wave)
+    enemy.takeDamage(enemy.hp)
+    assert.equal(game.wave, wave + 1)
+  }
+  assert.ok(!game.farmMode.active && enemy.isBoss)
+  assert.equal(itemBox.getAll().length, 0)
+})
+
+test('old save drops retired lock data without losing gear or the active forge order', (t) => {
+  const records = memoryStorage(t)
+  itemBox.add(generateUnique('hammer'))
+  saveManager.save()
+  const data = JSON.parse(records.get('emberbound.v1'))
+  data.game.lockpicks = 8
+  data.journey.autoOpen = true
+  data.journey.order = { id: 'helmet', armor: 'light' }
+  records.set('emberbound.v1', JSON.stringify(data))
+  itemBox.clearAll()
+  saveManager.load()
+  saveManager.save()
+  const current = JSON.parse(records.get('emberbound.v1'))
+  assert.ok(!('lockpicks' in current.game) && !('autoOpen' in current.journey))
+  assert.equal(itemBox.getAll()[0].unique, 'hammer')
+  assert.deepEqual(current.journey.order, data.journey.order)
+  delete journey.order
 })
 
 test('save and return preserve farm, pending comparison, filters, stash, signatures and seed', (t) => {
@@ -318,12 +323,11 @@ test('save and return preserve farm, pending comparison, filters, stash, signatu
   itemBox.add(generateUnique('daggers'))
   const pending = generateUnique('crown', 'C')
   Object.assign(filters, { discardTiers: new Set(['D', 'C']), discardEqual: true, discardWorse: false })
-  Object.assign(journey, { pending, lesson: 2, auto: true, autoOpen: false, muted: true, trophies: [5] })
+  Object.assign(journey, { pending, lesson: 2, auto: true, muted: true, trophies: [5] })
   game.setWave(10)
   game.maxWave = 10
   game.forgeLevel = 2
   game.scraps = 8
-  game.lockpicks = 6
   enemy.start()
   hero.takeDamage(999)
   saveManager.save()
@@ -338,12 +342,10 @@ test('save and return preserve farm, pending comparison, filters, stash, signatu
   game.maxWave = 1
   game.forgeLevel = 1
   game.scraps = 0
-  game.lockpicks = 0
   Object.assign(journey, {
     pending: null,
     lesson: 0,
     auto: false,
-    autoOpen: true,
     muted: false,
     trophies: [],
   })
@@ -357,11 +359,10 @@ test('save and return preserve farm, pending comparison, filters, stash, signatu
   assert.equal(enemy.isBoss, false)
   assert.equal(game.forgeLevel, 2)
   assert.equal(game.scraps, 8)
-  assert.equal(game.lockpicks, 6)
   assert.equal(getPrngSeed(), 123)
   assert.deepEqual(journey.pending, pending)
   assert.equal(journey.lesson, 2)
-  assert.ok(journey.auto && !journey.autoOpen && journey.muted)
+  assert.ok(journey.auto && journey.muted)
   assert.deepEqual(journey.trophies, [5])
   assert.equal(gear.getSlot('leftHand').unique, 'emberblade')
   assert.deepEqual(
@@ -439,11 +440,15 @@ test('Death Knight summons attack, then disappear when the armor set breaks', (t
   t.mock.timers.tick(2000)
   assert.ok(enemy.hp < enemy.maxHp)
   equip(generateUnique('thornmail'))
+  equip({ ...generate('boots', 'D'), armorType: 'light' })
+  assert.equal(classes.selectedClass, 'deathknight')
+  equip({ ...generate('coat', 'D'), armorType: 'light' })
   assert.equal(classes.selectedClass, null)
   assert.equal(classes.isSkillActive('dk_base'), false)
   const hp = enemy.hp
+  const raw = Math.round(enemy.attack * enemy.mechanics.preview.multiplier)
   t.mock.timers.tick(2000)
-  assert.equal(enemy.hp, hp - Math.round(enemy.attack * 0.6))
+  assert.equal(enemy.hp, hp - Math.round(raw * 0.6))
 })
 
 test('autosave collects synchronous changes, pagehide also saves a last-minute switch', async (t) => {
@@ -494,4 +499,72 @@ test('switching to a smaller bag preserves over-cap scrap until it is spent', ()
   assert.equal(game.scraps, 43)
   assert.equal(game.spendScrap(44), false)
   assert.equal(game.scraps, 43)
+})
+
+test('the final dragon can be retried, pays once and stays cleared through reload and travel', async (t) => {
+  memoryStorage(t)
+  const { LAST_WAVE } = await import('./balance.js')
+  const { rekindle } = await import('./reforgeJourney.js')
+  const { questManager: quests } = await import('../quests/questManager.js')
+  rekindle.loadState()
+  game.maxWave = LAST_WAVE
+  game.setWave(LAST_WAVE)
+  enemy.start()
+  assert.equal(enemy.name, 'Ancient Dragon')
+  assert.equal(rekindle.preview().cleared, LAST_WAVE - 1)
+  hero.takeDamage(99999)
+  assert.ok(game.farmMode.active)
+  saveManager.save()
+  saveManager.load()
+  enemy.start()
+  assert.ok(enemy.challengeBoss())
+  enemy.takeDamage(enemy.hp)
+  const payout = game.essence
+  assert.ok(payout > 0 && game.atSummit)
+  assert.equal(rekindle.preview().cleared, LAST_WAVE)
+  saveManager.save()
+  game.roadCleared = false
+  saveManager.load()
+  enemy.start()
+  assert.ok(game.atSummit)
+  assert.ok(enemy.travelToWave(1))
+  assert.ok(enemy.travelToWave(LAST_WAVE))
+  assert.equal(enemy.travelToWave(LAST_WAVE + 1), false)
+  game.forgeLevel = 20
+  t.mock.method(Math, 'random', () => 0)
+  for (let i = 0; i < 5; i++) {
+    assert.ok(!enemy.isBoss)
+    assert.equal(enemy.challengeBoss(), false)
+    enemy.takeDamage(enemy.hp)
+    assert.equal(game.wave, LAST_WAVE)
+    assert.equal(game.essence, payout)
+  }
+  quests.loadState({ stepIndex: [4] })
+  assert.equal(quests.getActiveQuests()[0].condition.target, LAST_WAVE)
+  quests.claim(0)
+  assert.ok(!quests.getActiveQuests().some((q) => q.condition.type === 'wave'))
+  assert.ok(rekindle.start(journey) > 0)
+  assert.equal(game.roadCleared, false)
+  assert.equal(game.wave, 1)
+  assert.equal(rekindle.bestWave, LAST_WAVE)
+})
+
+test('pre-cap campaigns retain their historical record without repeating the last gate', async (t) => {
+  const records = memoryStorage(t)
+  const { LAST_WAVE } = await import('./balance.js')
+  const { rekindle } = await import('./reforgeJourney.js')
+  records.set('emberbound.v1', JSON.stringify({
+    game: { wave: 919, maxWave: 938, failedBosses: [LAST_WAVE] },
+    state: { rekindle: { bestWave: 982 } },
+    journey: { lesson: 2 },
+  }))
+  saveManager.load()
+  enemy.start()
+  assert.ok(game.atSummit)
+  assert.equal(game.maxWave, LAST_WAVE)
+  assert.equal(rekindle.bestWave, 982)
+  assert.ok(!game.farmMode.active && !enemy.isBoss)
+  saveManager.save()
+  saveManager.load()
+  assert.equal(rekindle.bestWave, 982)
 })

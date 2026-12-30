@@ -1,7 +1,9 @@
 // Playback only. The local server lists installed audio files. No API
 // keys, remote audio requests or synthesized fallback belong in the client.
+const themes = ['music', 'music-whisperwood', 'music-caverns', 'music-ruins', 'music-abyss']
+const crossfadeSeconds = 3
 const files = {
-  music: { channel: 'music', level: 0.58, loop: true },
+  ...Object.fromEntries(themes.map((name) => [name, { channel: 'music', level: 0.58, loop: true }])),
   fire: { channel: 'effects', level: 0.23, loop: true },
   forge: { channel: 'effects', level: 0.45, gap: 280 },
   hit: { channel: 'effects', level: 0.2, gap: 410 },
@@ -37,6 +39,7 @@ export const getVolumes = () => ({ ...volumes })
 export function setVolume(channel, value) {
   if (!Object.hasOwn(volumes, channel) || !Number.isFinite(Number(value))) return
   volumes[channel] = clamp(value)
+  if (channel === 'music') syncMusic()
   const gain = buses.get(channel)?.gain
   if (gain) {
     if (volumes[channel] === 0 && gain.setValueAtTime) {
@@ -75,11 +78,11 @@ async function scan() {
   if (context) loadClips()
 }
 
-function play(name, buffer) {
+function play(name, buffer, level = files[name].level) {
   const file = files[name]
   const source = context.createBufferSource()
   const trim = context.createGain()
-  trim.gain.value = file.level
+  trim.gain.value = level
   source.buffer = buffer
   source.loop = !!file.loop
   source.connect(trim)
@@ -93,6 +96,7 @@ function play(name, buffer) {
     }
   }
   source.start()
+  return { name, source, trim }
 }
 
 async function load(name) {
@@ -100,7 +104,7 @@ async function load(name) {
     const response = await fetch('./assets/audio/' + name + '.mp3')
     if (!response.ok) throw new Error()
     const buffer = await context.decodeAudioData(await response.arrayBuffer())
-    if (files[name].loop) play(name, buffer)
+    if (name === 'fire') play(name, buffer)
     return buffer
   } catch {
     installed.delete(name)
@@ -111,8 +115,85 @@ async function load(name) {
 
 function loadClips() {
   for (const name of installed) {
-    if (!clips.has(name)) clips.set(name, load(name))
+    if (files[name].channel === 'effects' && !clips.has(name)) clips.set(name, load(name))
   }
+  syncMusic()
+}
+
+// A song decodes to tens of megabytes. Keep the outgoing and incoming loops
+// only, and let the last destination win during a burst of map jumps.
+let requested = themes[0]
+let current
+let outgoing
+let loading = false
+
+export function setMusicZone(index) {
+  const next = themes[index] ?? themes[0]
+  if (next === requested) return
+  requested = next
+  syncMusic()
+}
+
+function destination() {
+  if (installed.has(requested)) return requested
+  return themes.find((name) => installed.has(name))
+}
+
+async function syncMusic() {
+  if (!context || !volumes.music || muted || document.hidden || loading) return
+  const name = destination()
+  if (!name || name === current?.name) return
+  if (outgoing) {
+    // Resolve an interrupted transition promptly, without a hard cut or a
+    // third overlapping track. The audio clock also pauses with the tab.
+    if (!outgoing.shortened && outgoing.end > context.currentTime + 0.3) {
+      outgoing.shortened = true
+      fadePair(0.3)
+    }
+    return
+  }
+  loading = true
+  const buffer = await load(name)
+  loading = false
+  if (!buffer || name !== destination()) return syncMusic()
+  if (muted || document.hidden || !volumes.music) return
+  outgoing = current
+  current = play(name, buffer, 0)
+  if (!outgoing) {
+    current.trim.gain.setTargetAtTime(files[name].level, context.currentTime, 0.15)
+    return
+  }
+  outgoing.source.onended = () => {
+    outgoing.source.disconnect()
+    outgoing.trim.disconnect()
+    outgoing = null
+    syncMusic()
+  }
+  fadePair(crossfadeSeconds)
+}
+
+// Sine/cosine envelopes keep the combined power of unrelated tracks steady.
+// Anchor both ramps at the current gain when a second trip cuts a fade short.
+function fadePair(seconds) {
+  const now = context.currentTime
+  const from = outgoing.trim.gain
+  const to = current.trim.gain
+  const angle = Math.atan2(to.value, from.value)
+  const power = Math.hypot(from.value, to.value)
+  for (const param of [from, to]) {
+    const value = param.value
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(value, now)
+  }
+  for (let step = 1; step <= 32; step++) {
+    const t = step / 32
+    const phase = angle + t * (Math.PI / 2 - angle)
+    const gain = power + t * (files[current.name].level - power)
+    from.linearRampToValueAtTime(gain * Math.cos(phase), now + seconds * t)
+    to.linearRampToValueAtTime(gain * Math.sin(phase), now + seconds * t)
+  }
+  outgoing.end = now + seconds
+  outgoing.source.stop(outgoing.end)
 }
 
 function syncPlayback(forceResume = false) {
@@ -124,8 +205,9 @@ function syncPlayback(forceResume = false) {
     active.clear()
     lastPlayed.clear()
     context.suspend().catch(() => {})
-  } else if (forceResume || context.state !== 'running') {
-    context.resume().catch(() => {})
+  } else {
+    if (forceResume || context.state !== 'running') context.resume().catch(() => {})
+    syncMusic()
   }
 }
 

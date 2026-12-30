@@ -1,3 +1,5 @@
+import { rekindle } from '../core/reforgeJourney.js'
+import { BALANCE } from '../core/balance.js'
 import { equipmentManager } from '../items/equipmentManager.js'
 import { upgradeManager } from '../core/upgradeManager.js'
 import { tokenTreeManager } from '../core/tokenTreeManager.js'
@@ -5,6 +7,7 @@ import { speedManager } from '../core/speedManager.js'
 import { heroLevelManager } from '../core/heroLevelManager.js'
 import { classManager } from '../core/classManager.js'
 import { hero } from './hero.js'
+import { legacyForge } from './legacy.js'
 import { EventEmitter } from '../core/eventEmitter.js'
 
 const BASE_DAMAGE = 5
@@ -17,6 +20,7 @@ class HeroAutoAttack extends EventEmitter {
     this._enemy = null
     this._gen = 0
     this._daggerChain = 0
+    this._maulChain = 0
   }
 
   setEnemy(enemy) {
@@ -24,12 +28,12 @@ class HeroAutoAttack extends EventEmitter {
   }
 
   get intervalMs() {
-    const base = Math.max(
-      300,
+    const base = equipmentManager.hitDelay(
       BASE_INTERVAL_MS -
         upgradeManager.getEffect('attackSpeed') -
         tokenTreeManager.getAttackSpeedBonus() -
         heroLevelManager.getAttackSpeedBonus() -
+        equipmentManager.attackSpeedBonus -
         classManager.getAttackSpeedBonus()
     )
     return Math.round(base / classManager.getBattleFrenzyMultiplier())
@@ -46,7 +50,7 @@ class HeroAutoAttack extends EventEmitter {
       tokenTreeManager.getAttackBonus() +
       heroLevelManager.getAttackBonus() +
       upgradeManager.getEffect('flatDamage')
-    return base * tokenTreeManager.getDamageMultiplier() * classManager.getDamageMultiplier()
+    return base * tokenTreeManager.getDamageMultiplier() * classManager.getDamageMultiplier() * rekindle.damageMultiplier
   }
 
   get damage() {
@@ -58,7 +62,7 @@ class HeroAutoAttack extends EventEmitter {
     clearTimeout(this._timer)
     const schedule = () => {
       const interval = this._interval
-      this._due = Date.now() + interval
+      this._due = performance.now() + interval
       this._timer = setTimeout(tick, interval)
     }
     const tick = () => {
@@ -75,7 +79,10 @@ class HeroAutoAttack extends EventEmitter {
     if (!target || target.hp <= 0) return
     const weapon = equipmentManager.getSlot('leftHand')?.unique
     this._daggerChain = weapon === 'daggers' ? (this._daggerChain + 1) % 3 : 0
-    const double = weapon === 'daggers' && this._daggerChain === 0
+    this._maulChain = weapon === 'maul' ? (this._maulChain + 1) % 2 : 0
+    const double =
+      (weapon === 'daggers' && this._daggerChain === 0) || (weapon === 'maul' && this._maulChain === 0)
+    const opening = weapon === 'spear' && target.hp > target.maxHp / 2
     let critMult = classManager.rollCrit()
     if (critMult === 1 && equipmentManager.hasUnique('crown') && Math.random() < 0.3) critMult = 2
     if (critMult === 1) {
@@ -83,14 +90,35 @@ class HeroAutoAttack extends EventEmitter {
       if (chance > 0 && Math.random() < chance) critMult = 1.5
     }
 
-    const dmg = Math.round(this._rawDamage * critMult) * (double ? 2 : 1)
-    const crit = critMult > 1 || double
+    const attack = this._rawDamage
+    const base = attack * critMult * (opening ? 1.6 : 1)
+    const role = classManager.selectedClass
+    const strike = classManager.classStrike(base)
+    const dmg = Math.round(strike) * (double ? 2 : 1)
+    const crit = critMult > 1 || double || strike > base
     const kind = crit ? 'crit' : weapon === 'hammer' ? 'frost' : 'normal'
-    if (weapon === 'emberblade' && target.hp > dmg) target.ignite(Math.max(1, Math.round(dmg / 4)))
-    target.takeDamage(dmg, kind)
-
-    const lifesteal = tokenTreeManager.getLifestealRatio() + classManager.getDKLifestealBonus()
-    if (lifesteal > 0 && dmg > 0) hero.heal(Math.floor(dmg * lifesteal))
+    const before = target.hp
+    const encounter = target.encounterId
+    const limit = target.isBoss ? Math.ceil(hero.maxHp * BALANCE.BOSS_LEECH_LIMIT) : Infinity
+    const ratio = hero.lifesteal
+    const grip = classManager.getDKLifestealBonus()
+    const dealt = target.takeDamage(dmg, kind, weapon) ?? Math.min(dmg, before)
+    // A killing blow may have spawned another enemy synchronously.
+    if (weapon === 'emberblade' && encounter === target.encounterId && target.hp > 0) {
+      // Wind shear resists the steel, but a burn still uses the full strike.
+      const burnBase = target.mechanics?.windShear ? dmg : dealt
+      target.ignite(Math.max(1, Math.round(burnBase / 4)))
+    }
+    // classStrike adds damage only to rage counters and post-dodge ripostes.
+    if (strike > base) legacyForge.trigger(role, target, encounter, attack, hero)
+    const stolen = Math.min(limit, Math.floor(dealt * ratio))
+    if (stolen > 0 && hero.hp < hero.maxHp) {
+      const before = hero.hp
+      const baseHeal = grip > 0 ? hero.projectedHeal(Math.floor(dealt * (ratio - grip) + 1e-9)) : 0
+      hero.heal(stolen)
+      const extra = hero.hp - before - baseHeal
+      if (grip > 0 && extra > 0) this.emit('deathGrip', extra)
+    }
     this.emit('attack', dmg, crit)
   }
 }

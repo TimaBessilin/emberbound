@@ -2,13 +2,14 @@ import { gameManager as game } from '../core/gameManager.js'
 import { journey } from '../core/saveManager.js'
 import { ENCHANT_COST, ENCHANTMENTS } from '../items/enchantmentData.js'
 import { equipmentManager as gear } from '../items/equipmentManager.js'
-import { itemBox } from '../items/itemBox.js'
+import { presets } from '../items/presets.js'
 import { classManager, CLASS_DEFS } from '../core/classManager.js'
-import { ARMOR_SLOTS, CLASS_ARMOR_TYPE, TIER_ORDER } from '../items/itemData.js'
-import { knight } from '../scene/sprites.js'
-import { makeAtlas } from '../scene/atlas.js'
-import { sampleMotion } from '../scene/motion.js'
+import { ARMOR_SLOTS, CLASS_ARMOR_TYPE, TIER_ORDER, UNIQUE_ITEMS } from '../items/itemData.js'
+import { paintKnight } from '../scene/knights/roster.js'
+import { rest } from '../scene/knights/timing.js'
 import { icon } from './pixels.js'
+import { runeLabel } from '../items/runes.js'
+import { recipeCost } from '../items/forgeService.js'
 
 const slots = {
   coat: 'Mantle',
@@ -21,22 +22,67 @@ const slots = {
   boots: 'Boots',
 }
 const stats = { weapon: 'attack', armor: 'defense', bag: 'scrap limit', ring: 'HP/s' }
-const bonuses = { heavy: '+15 defense', light: '+20 attack', death: '+30 HP' }
+
+const units = { weapon: 'ATK', armor: 'DEF', ring: 'HP/s', bag: 'scrap' }
+// The corner symbols keep the shapes and colors of the full enchantment seals
+// at 14px. Percentage rolls are already included in item.value.
+const seals = {
+  razor: {
+    amount: '15%',
+    mark: '<path fill="#ff852e" d="M1 10h2V8h2V6h2V4h2V2h3v3h-2v2H8v2H6v2H4v2H1zM8 12v-2h2V8h2v2h-1v2z"/><path fill="#fff2af" d="M3 10h2V8h2V6h2V4h2v2H9v2H7v2H5v2H3z"/>',
+  },
+  reinforced: {
+    amount: '20%',
+    mark: '<path fill="#75caff" d="M1 2h4V1h4v1h4v7h-2v2H9v2H5v-2H3V9H1z"/><path fill="#24569b" d="M3 4h3V3h2v1h3v4H9v2H8v1H6v-1H5V8H3z"/><path fill="#dcfaff" d="M2 2h3V1h4v2H5v1H2zM6 5h2v4H6z"/>',
+  },
+  vital: {
+    amount: '+5/s',
+    mark: '<path fill="#ff6489" d="M1 4h2V2h3v2h2V2h3v2h2v4h-2v2H9v2H8v1H6v-1H5v-2H3V8H1z"/><path fill="#ffdfda" d="M3 4h2v2H3z"/><path fill="#bd275d" d="M11 6h2v2h-2v2H9v2H7v-2h2V8h2z"/>',
+  },
+}
+const openSocket = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <path fill="#7187a1" d="M6 0h4v2h2v2h2v2h2v4h-2v2h-2v2h-2v2H6v-2H4v-2H2v-2H0V6h2V4h2V2h2z"/>
+  <path fill="#0a1424" d="M6 2h4v2h2v2h2v4h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z"/>
+  <path fill="#a1b5cb" d="M7 5h2v2h2v2H9v2H7V9H5V7h2z"/>
+</svg>`
+function enchantMark(effect) {
+  if (!effect) return `<span class="ward-enchant open" aria-hidden="true">${openSocket}</span>`
+  const seal = seals[effect.id]
+  return `<span class="ward-enchant ${effect.id}" aria-hidden="true">
+    <svg viewBox="0 0 14 14" width="14" height="14" shape-rendering="crispEdges">${seal.mark}</svg>
+    ${seal.amount}</span>`
+}
+
 const escape = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 
-function slotButton([id, label]) {
+function enchantmentOf(item) {
+  const id = item?.enchantment?.id
+  return Object.hasOwn(ENCHANTMENTS, id) ? ENCHANTMENTS[id] : null
+}
+
+function slotButton([id, label], inventory) {
   const item = gear.getSlot(id)
-  const stash = itemBox.getAll().filter((i) => i.type === id).length
+  const stash = inventory.filter((i) => i.type === id).length
   const tier = TIER_ORDER.includes(item?.tier) ? item.tier : ''
   const name = item?.name || 'Empty ' + label.toLowerCase()
   const stat = item ? '+' + item.value + ' ' + stats[item.statKey] : ''
-  const details = [stat, stash ? stash + ' stashed' : ''].filter(Boolean).join(', ') || 'Select a recipe'
-  const info = [label, name, details, item?.armorType].filter(Boolean).join(', ')
-  return `<button class="ward-slot ${item ? 'worn' : 'vacant'}" data-do="slot:${id}"
+  const effect = enchantmentOf(item)
+  const enchant = effect && (effect.id === 'vital' ? '+5 HP/s' : seals[effect.id].amount + ' included')
+  const stored = stash ? stash + ' stashed' : ''
+  const details = [stat, enchant || stored].filter(Boolean).join(', ') || 'Select a recipe'
+  const socket = effect ? effect.label + ' ' + enchant : item && 'Empty enchantment slot'
+  const info = [label, name, tier && 'Tier ' + tier, item?.armorType, stat, socket, stored]
+    .filter(Boolean).join(', ')
+  const face = item
+    ? `<span class="ward-art${effect ? ' enchanted' : ''}">${icon(item, 44)}
+        <span class="ward-tier"><b>${tier}</b></span>${enchantMark(effect)}
+        <span class="ward-label">${label}</span>
+      </span>
+      <span class="ward-value"><b>+${item.value}</b> ${units[item.statKey]}</span>`
+    : `${icon(id, 29)}<span>${label}</span>`
+  return `<button class="ward-slot ${item ? 'worn rank t' + tier : 'vacant'}" data-do="slot:${id}"
     aria-label="${escape(info)}" data-name="${escape(name)}" data-info="${escape(details)}">
-    ${icon(item?.unique || id, 29)}
-    <span>${label}</span>
-    ${item ? `<b class="rank t${tier}">${tier}</b><b class="ward-value">+${item.value}</b>` : ''}
+    ${face}
     ${stash ? '<i class="ward-spare" aria-hidden="true"></i>' : ''}
   </button>`
 }
@@ -45,7 +91,7 @@ const setTypes = Object.values(CLASS_ARMOR_TYPE)
 const setName = (type) => type[0].toUpperCase() + type.slice(1)
 let pinnedSet = null
 export function selectSet(type) {
-  if (setTypes.includes(type)) pinnedSet = type
+  if (type === null || setTypes.includes(type)) pinnedSet = type
 }
 
 export function viewedSet() {
@@ -61,9 +107,8 @@ export function missingArmor(loadout, type) {
     .join(', ')
 }
 
-function setProgress() {
+function setProgress(inventory) {
   const type = viewedSet()
-  const count = gear.countArmorType(type)
   const picks = setTypes
     .map(
       (id) => `<button data-do="set:${id}" aria-pressed="${id === type}">
@@ -73,28 +118,28 @@ function setProgress() {
   const parts = ARMOR_SLOTS.map((slot) => {
     const worn = gear.getSlot(slot)
     const fits = worn?.armorType === type
-    const spare = !fits && itemBox.getAll().some((i) => i.type === slot && i.armorType === type)
+    const spare = !fits && inventory.find((i) => i.type === slot && i.armorType === type)
     const status = fits ? 'Worn' : worn ? 'Replace' : 'Empty'
     const next = spare ? 'Compare in Stash' : 'View slot'
     return `<button class="${fits ? 'match' : ''}" data-do="part:${slot}"
       aria-label="${setName(type)} ${slots[slot]}, ${status}. ${next}">
-      ${icon(slot, 21)}<span>${slots[slot]}</span>
+      ${icon(fits ? worn : spare || { type: slot, armorType: type }, 21)}<span>${slots[slot]}</span>
       <small>${fits ? '✓ ' : ''}${status}${spare ? icon('stash', 14) : ''}</small></button>`
   }).join('')
   return `<section class="ward-set" aria-label="Armor sets">
     <div class="set-picks">${picks}</div>
     <div class="set-slots">${parts}</div>
-    <div class="ward-bonus" aria-live="polite">${setName(type)} set <b>${bonuses[type]}</b> ${count === 4 ? 'active' : 'at 4 pieces'}</div>
   </section>`
 }
 
-export function gearView() {
-  const count = Object.keys(slots).filter((id) => gear.getSlot(id)).length
+export function gearView(inventory = presets.spares()) {
+  const active = presets.active
+  const link = `<button data-do="preset:open" class="kit-link">${active === null ? 'Presets' : 'Preset ' + (active + 1)} ›</button>`
   const title = CLASS_DEFS[classManager.selectedClass]?.name || 'Knight'
   return `<section class="wardrobe" aria-label="Equipped gear">
-    <div class="row"><h2>Equipment</h2><span>${count}/8 equipped</span></div>
+    <div class="row"><h2>Equipment</h2>${link}</div>
     <div class="ward-rack">
-      ${Object.entries(slots).map(slotButton).join('')}
+      ${Object.entries(slots).map(slot => slotButton(slot, inventory)).join('')}
       <div class="ward-portrait">
         <canvas width="392" height="456" aria-hidden="true"></canvas>
         <div class="ward-caption">
@@ -102,7 +147,7 @@ export function gearView() {
         </div>
       </div>
     </div>
-    ${setProgress()}
+    ${setProgress(inventory)}
   </section>`
 }
 
@@ -160,16 +205,6 @@ function standard(c, heroClass) {
   c.restore()
 }
 
-let atlasReady
-function atlas() {
-  if (!atlasReady) {
-    const image = new Image()
-    image.src = new URL('../../assets/emberbound.png', import.meta.url).href
-    atlasReady = image.decode().then(() => makeAtlas(image))
-  }
-  return atlasReady
-}
-
 // The main panel renders on combat ticks. Attach just one preview per canvas,
 // and retire its animation automatically as soon as the tab is replaced.
 export function drawLoadout() {
@@ -191,93 +226,92 @@ export function drawLoadout() {
     }
   }
   preview()
-  atlas().then((parts) => {
+  animateLoadout(canvas, classManager.selectedClass, gear._slots)
+}
+
+export function animateLoadout(canvas, id, slots) {
+  const c = canvas.getContext('2d')
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const banner = document.createElement('canvas')
+  banner.width = canvas.width
+  banner.height = canvas.height
+  standard(banner.getContext('2d'), id)
+  function draw(t) {
     if (!canvas.isConnected) return
-    const c = canvas.getContext('2d')
-    const state = { gear: gear._slots, heroClass: classManager.selectedClass }
-    const pose = sampleMotion(state, [], 0, true).hero
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const banner = document.createElement('canvas')
-    banner.width = canvas.width
-    banner.height = canvas.height
-    standard(banner.getContext('2d'), state.heroClass)
-    function draw(t) {
-      if (!canvas.isConnected) return
-      c.clearRect(0, 0, canvas.width, canvas.height)
-      c.drawImage(banner, 0, 0)
-      c.save()
-      c.translate(196, 388)
-      c.scale(1.1, 1.1)
-      c.translate(-1088, -604)
-      knight(c, parts, state, pose, t)
-      c.restore()
-      if (!reduced.matches) setTimeout(() => requestAnimationFrame(draw), 82)
+    const stage = canvas.closest('.swap-stage')
+    if (stage && !stage.closest('dialog[open]') && t !== undefined) {
+      delete stage.dataset.ready
+      return
     }
-    draw(0)
-  })
+    c.clearRect(0, 0, canvas.width, canvas.height)
+    c.drawImage(banner, 0, 0)
+    paintKnight(c, id, slots, rest(reduced.matches ? 0 : t ?? performance.now()), 176, 388, 6)
+    if (!reduced.matches) setTimeout(() => requestAnimationFrame(draw), 82)
+  }
+  draw()
 }
 
 function slotSet(type) {
-  if (!Object.hasOwn(bonuses, type)) return ''
+  if (!setTypes.includes(type)) return ''
   const count = gear.countArmorType(type)
   const ticks = ARMOR_SLOTS.map((slot) => {
-    const fitted = gear.getSlot(slot)?.armorType === type
-    return `<i class="${fitted ? 'lit' : ''}">${icon(slot, 20)}</i>`
+    const worn = gear.getSlot(slot)
+    const fitted = worn?.armorType === type
+    return `<i class="${fitted ? 'lit' : ''}">${icon(fitted ? worn : { type: slot, armorType: type }, 20)}</i>`
   }).join('')
   return `<div class="piece-set">
     <div><b>${type[0].toUpperCase() + type.slice(1)} set</b>
       <span class="ward-pips" aria-hidden="true">${ticks}</span>${count}/4</div>
-    <span class="${count === 4 ? 'piece-active' : ''}">${bonuses[type]} ${count === 4 ? 'active' : 'at 4 pieces'}</span>
     ${count === 4 ? '' : '<small>Missing ' + missingArmor(gear, type) + '</small>'}
   </div>`
 }
 
 function slotPortrait(slot, item) {
   if (!item) return `<div class="piece-main vacant">${icon(slot, 52)}<h3>Empty slot</h3></div>`
-  const enchant = ENCHANTMENTS[item.enchantment?.id]
+  const enchant = enchantmentOf(item)
   const tier = TIER_ORDER.includes(item.tier) ? item.tier : ''
   const current = enchant
-    ? `<div class="piece-effect">${icon(enchant.icon, 18)}
+    ? `<div class="piece-effect">${icon({ type: enchant.id, tier: item.tier }, 20)}
     <b>${enchant.label}</b> ${
-      enchant.id === 'vital' ? '+5 HP/s' : (enchant.id === 'razor' ? '+15%' : '+20%') + ' included'
+      enchant.id === 'vital' ? '+5 HP/s' : '+' + seals[enchant.id].amount + ' included'
     }</div>`
     : ''
   return `<div class="piece-main">
-    ${icon(item.unique || slot, 58)}
+    ${icon(item, 58)}
     <div><h3>${escape(item.name)}</h3>
     <div class="piece-stat"><b>+${item.value}</b> ${stats[item.statKey]}</div></div>
     <span class="piece-rank rank t${tier}"><span class="sr-only">Tier </span>${tier}</span>
   </div>
-  ${item.description ? '<div class="piece-trait">' + escape(item.description) + '</div>' : ''}
+  ${item.description ? '<div class="piece-trait">' + escape(UNIQUE_ITEMS[item.unique]?.description || item.description) + '</div>' : ''}
+  ${item.affix ? '<div class="piece-effect">' + icon({ type: item.affix.id, tier: item.tier }, 20) + runeLabel(item) + '</div>' : ''}
   ${current}${slotSet(item.armorType)}`
 }
 
 function slotEnchant(item) {
   const locked = game.forgeLevel < 10
-  const missing = ENCHANT_COST - game.scraps
-  const reason = locked ? 'Unlocks at forge level 10' : missing > 0 ? 'Need ' + missing + ' more scrap' : ''
-  const warning = item.enchantment ? '<b>Replaces the current effect.</b> ' : ''
-  return `<div class="piece-enchant">
-    <div><h3>Enchant</h3>${reason ? '<span>' + reason + '</span>' : ''}</div>
-    <span>${warning}Random roll gives +15% or +20% to the base stat, or +5 HP/s.</span>
-    <button class="sub" data-do="enchant" ${locked || missing > 0 ? 'disabled' : ''}>
-      ${item.enchantment ? 'Reroll' : 'Roll'} ${icon('scrap', 18)}${ENCHANT_COST}<span class="sr-only"> scrap</span>
-    </button>
-  </div>`
+  const reroll = !!enchantmentOf(item)
+  const action = reroll ? 'Reroll' : 'Enchant'
+  const cost = locked ? 'Forge level 10 required' : ENCHANT_COST + ' scrap'
+  const hint = reroll ? 'Replace current enchantment with a random effect' : 'Roll a random enchantment'
+  return `<button class="sub" data-do="enchant" ${locked || game.scraps < ENCHANT_COST ? 'disabled' : ''}
+    aria-label="${action}, ${cost}. ${hint}">
+    <span>${reroll ? '' : openSocket}${action}</span>
+    <small>${locked ? 'Forge 10' : icon('scrap', 17) + ENCHANT_COST}</small>
+  </button>`
 }
 
 export function slotView(slot) {
   const item = gear.getSlot(slot)
-  const spares = itemBox.getAll().filter((i) => i.type === slot).length
+  const spares = presets.spares().filter((i) => i.type === slot).length
   return `<section class="piece">
     ${slotPortrait(slot, item)}
     <div class="piece-actions">
-      ${spares ? `<button data-do="alternatives" class="sub">${icon('stash', 22)} Compare (${spares})</button>` : ''}
-      <button data-do="pattern:${slot}" class="text" ${journey.lesson < 2 ? 'disabled' : ''}>
-        <span>Select recipe <small>Forge cost ${icon('scrap', 15)} 5<span class="sr-only"> scrap</span></small></span> ›
+      ${spares ? `<button data-do="alternatives" class="sub">Compare<small>${icon('stash', 17)}${spares}</small></button>` : ''}
+      <button data-do="order:${slot}" class="sub" ${journey.lesson < 2 ? 'disabled' : ''}>
+        Blueprints<small>From ${icon('scrap', 17)} ${recipeCost(slot)}<span class="sr-only"> scrap</span></small>
       </button>
+      ${item ? slotEnchant(item) : ''}
     </div>
     ${journey.lesson < 2 ? '<p>Finish both starter pieces first.</p>' : ''}
-    ${item ? slotEnchant(item) : ''}
   </section>`
 }

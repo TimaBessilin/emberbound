@@ -1,13 +1,5 @@
-// condition.type: 'wave' | 'kills' | 'forges' | 'ascensions'
-// reward.type: 'tokens' | 'statPoint' | 'essence'
-//
-// infiniteScaling: config for procedural steps beyond the last defined one
-//   seed:         last defined target (geometric chains start here)
-//   multiplier:   geometric growth factor per overflow step
-//   additive:     linear increment per overflow step (essence chain)
-//   round:        round target to nearest N
-//   rewardCycle:  reward array cycled via overflowIdx % length
-//   nameTemplate: fn(target) -> step name string
+// After the authored milestones, every additional interval earns tokens.
+// Keep the first steps in order so existing quest indexes and talent gates survive.
 export const QUEST_CHAINS = [
   {
     id: 'chain-wave',
@@ -36,15 +28,9 @@ export const QUEST_CHAINS = [
     ],
     infiniteScaling: {
       seed: 100,
-      multiplier: 1.5,
-      round: 25,
+      interval: 25,
       nameTemplate: (t) => `Reach Wave ${t}`,
-      rewardCycle: [
-        { type: 'tokens', value: 3 },
-        { type: 'tokens', value: 4 },
-        { type: 'tokens', value: 4 },
-        { type: 'tokens', value: 5 },
-      ],
+      tokens: 4,
     },
   },
   {
@@ -69,15 +55,9 @@ export const QUEST_CHAINS = [
     ],
     infiniteScaling: {
       seed: 30,
-      multiplier: 1.6,
-      round: 5,
+      interval: 50,
       nameTemplate: (t) => `Forge ${t} Items`,
-      rewardCycle: [
-        { type: 'tokens', value: 2 },
-        { type: 'tokens', value: 3 },
-        { type: 'tokens', value: 3 },
-        { type: 'tokens', value: 4 },
-      ],
+      tokens: 4,
     },
   },
   {
@@ -102,15 +82,9 @@ export const QUEST_CHAINS = [
     ],
     infiniteScaling: {
       seed: 150,
-      multiplier: 1.6,
-      round: 10,
+      interval: 100,
       nameTemplate: (t) => `Kill ${t} Enemies`,
-      rewardCycle: [
-        { type: 'tokens', value: 2 },
-        { type: 'tokens', value: 3 },
-        { type: 'tokens', value: 3 },
-        { type: 'tokens', value: 4 },
-      ],
+      tokens: 4,
     },
   },
   {
@@ -135,14 +109,9 @@ export const QUEST_CHAINS = [
     ],
     infiniteScaling: {
       seed: 35,
-      multiplier: 1.4,
-      round: 5,
+      interval: 5,
       nameTemplate: (t) => `Reach forge level ${t}`,
-      rewardCycle: [
-        { type: 'tokens', value: 4 },
-        { type: 'tokens', value: 5 },
-        { type: 'tokens', value: 6 },
-      ],
+      tokens: 4,
     },
   },
 ]

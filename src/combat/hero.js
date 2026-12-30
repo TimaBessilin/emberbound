@@ -1,3 +1,4 @@
+import { rekindle } from '../core/reforgeJourney.js'
 import { equipmentManager } from '../items/equipmentManager.js'
 import { upgradeManager } from '../core/upgradeManager.js'
 import { tokenTreeManager } from '../core/tokenTreeManager.js'
@@ -16,6 +17,8 @@ class Hero extends EventEmitter {
     this.hp = BASE_MAX_HP
     this.maxHp = BASE_MAX_HP
     this._regenTimer = null
+    this.siphonTarget = null
+    this._healCarry = 0
   }
 
   recalculateMaxHp() {
@@ -26,7 +29,7 @@ class Hero extends EventEmitter {
       heroLevelManager.getHpBonus() +
       classManager.getHpBonus() +
       equipmentManager.setHpBonus
-    this.maxHp = Math.max(1, Math.round(max * (equipmentManager.hasUnique('crown') ? 0.8 : 1)))
+    this.maxHp = Math.max(1, Math.round(max * rekindle.hpMultiplier * (equipmentManager.hasUnique('crown') ? 0.8 : 1)))
     this.hp = Math.min(this.hp, this.maxHp)
     this.emit('hpChanged', this.hp, this.maxHp)
   }
@@ -41,6 +44,10 @@ class Hero extends EventEmitter {
     return 1 - normal * (equipmentManager.hasUnique('crown') ? 0.7 : 1)
   }
 
+  get lifesteal() {
+    return tokenTreeManager.getLifestealRatio() + equipmentManager.lifestealBonus + classManager.getDKLifestealBonus()
+  }
+
   get regen() {
     const base = equipmentManager.hpRegenBonus
     const bonus = upgradeManager.getEffect('regenRate') + tokenTreeManager.getRegenRateBonus()
@@ -49,9 +56,11 @@ class Hero extends EventEmitter {
 
   takeDamage(raw) {
     if (classManager.checkShieldBlock() || classManager.checkTenacity()) return 0
-    const remaining = classManager.consumeBarrier(raw)
+    const remaining = classManager.consumeShadowBarrier(raw)
     if (remaining === 0) return 0
-    const dmg = Math.max(1, Math.round(remaining / armorMitigationMultiplier(this.defense)))
+    const mitigated = Math.max(1, Math.round(remaining / armorMitigationMultiplier(this.defense)))
+    const dmg = classManager.receiveHit(mitigated, this.hp, this.maxHp)
+    if (dmg === 0) return 0
     this.hp = Math.max(0, this.hp - dmg)
     gameManager.emit('combatHit', { side: 'hero', amount: dmg, kind: 'normal' })
     this.emit('hpChanged', this.hp, this.maxHp)
@@ -59,18 +68,52 @@ class Hero extends EventEmitter {
     return dmg
   }
 
+  sacrifice(ratio) {
+    const cost = Math.min(this.hp - 1, Math.ceil(this.hp * ratio))
+    if (cost <= 0) return
+    this.hp -= cost
+    this.emit('hpChanged', this.hp, this.maxHp)
+  }
+
+  get healingMultiplier() {
+    return rekindle.route === 'hollow' ? 0.5 : 1
+  }
+
+  // Preserve a half point across odd rolls so repeated +1 regen still
+  // heals on every second tick. Never bank overhealing or carry it to a new fight.
+  projectedHeal(amount) {
+    if (this.siphonTarget) {
+      const possible = Math.min(this.maxHp - this.hp, amount)
+      const stolen = Math.floor(possible * this.siphonTarget.mechanics.siphon + this._healCarry)
+      return possible - Math.min(stolen, this.siphonTarget.recoveryLimit)
+    }
+    return this.healingMultiplier === 1 ? amount : Math.floor(amount * 0.5 + this._healCarry)
+  }
+
   heal(amount) {
-    this.hp = Math.min(this.maxHp, this.hp + amount)
+    const gain = this.projectedHeal(amount)
+    if (this.siphonTarget) {
+      // Only real healing is diverted. A full HP hero never feeds the Lord.
+      const possible = Math.min(this.maxHp - this.hp, amount)
+      const stolen = possible - gain
+      this._healCarry = (this._healCarry + possible * this.siphonTarget.mechanics.siphon) % 1
+      this.siphonTarget.recover(stolen)
+    } else {
+      this._healCarry = rekindle.route === 'hollow' ? this._healCarry + amount * 0.5 - gain : 0
+    }
+    this.hp = Math.min(this.maxHp, this.hp + gain)
+    if (this.hp === this.maxHp) this._healCarry = 0
     this.emit('hpChanged', this.hp, this.maxHp)
   }
 
   restore() {
+    this._healCarry = 0
     this.hp = this.maxHp
     this.emit('hpChanged', this.hp, this.maxHp)
   }
 
   die() {
-    classManager.clearSkeletons()
+    classManager.onDeath()
     this.emit('death')
     this.restore()
   }

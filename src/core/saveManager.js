@@ -1,3 +1,7 @@
+import { LAST_WAVE } from './balance.js'
+import { bestiary } from './bestiary.js'
+import { blueprints } from './blueprints.js'
+import { rekindle } from './reforgeJourney.js'
 import { gameManager } from './gameManager.js'
 import { seedPrng, getPrngSeed } from './prng.js'
 import { equipmentManager } from '../items/equipmentManager.js'
@@ -9,6 +13,7 @@ import { heroLevelManager } from './heroLevelManager.js'
 import { classManager } from './classManager.js'
 
 import { itemBox } from '../items/itemBox.js'
+import { presets } from '../items/presets.js'
 import { autoForgeSettings } from '../items/forgeService.js'
 
 const SAVE_KEY = 'emberbound.v1'
@@ -16,7 +21,6 @@ export const journey = {
   lesson: 0,
   trophies: [],
   auto: false,
-  autoOpen: true,
   muted: true,
   failed: 0,
   pending: null,
@@ -24,6 +28,9 @@ export const journey = {
   finished: false,
 }
 const systems = {
+  bestiary,
+  blueprints,
+  rekindle,
   equipmentManager,
   questManager,
   upgradeManager,
@@ -32,6 +39,7 @@ const systems = {
   heroLevelManager,
   classManager,
   itemBox,
+  presets,
 }
 const numbers = [
   'wave',
@@ -41,23 +49,54 @@ const numbers = [
   'tokens',
   'forgeLevel',
   'luckyForgeCharges',
-  'lockpicks',
   'pityCounter',
 ]
 
+// Change the generation and discard the entire run in one storage write.
+// Pagehide, queued autosaves and another tab must not restore the old run.
+let resetId = 0
+let retired = false
+let lastWritten
+function newerRun() {
+  const current = localStorage.getItem(SAVE_KEY)
+  return current && current !== lastWritten && (JSON.parse(current).resetId || 0) !== resetId
+}
+
+function resetProgress() {
+  if (retired) return false
+  try {
+    const fresh = {
+      resetId: resetId + 1,
+      game: {},
+      state: {},
+      journey: { muted: journey.muted },
+      seed: Date.now(),
+    }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(fresh))
+    retired = true
+    return true
+  } catch {
+    return false
+  }
+}
+
 function save() {
+  if (retired) return
   journey.lastVisit = Date.now()
   const game = Object.fromEntries(numbers.map((k) => [k, gameManager[k]]))
+  game.roadCleared = gameManager.roadCleared
   game.failedBosses = [...gameManager.failedBosses]
   const state = Object.fromEntries(
     Object.entries(systems).map(([key, sys]) => [key, sys.getSerializableState()])
   )
   const filters = { ...autoForgeSettings, discardTiers: [...autoForgeSettings.discardTiers] }
   try {
-    localStorage.setItem(
-      SAVE_KEY,
-      JSON.stringify({ game, state, filters, journey, seed: getPrngSeed(), farm: gameManager.farmMode })
-    )
+    if (newerRun()) return
+    const raw = JSON.stringify({
+      resetId, game, state, filters, journey, seed: getPrngSeed(), farm: gameManager.farmMode,
+    })
+    localStorage.setItem(SAVE_KEY, raw)
+    lastWritten = raw
   } catch {
     document.body.classList.add('save-error')
   }
@@ -74,6 +113,7 @@ function restoreBossProgress(data) {
     if (Number.isSafeInteger(n) && n > 0 && n <= maxWave && gameManager.isBossWave(n))
       gameManager.failedBosses.add(n)
   }
+  if (gameManager.roadCleared) gameManager.failedBosses.delete(LAST_WAVE)
   const failed = gameManager.failedBosses.has(wave)
   // If this wave has a loss but farming stopped, the player had pressed
   // Rematch. Restart both fighters at full health, without paying out a win.
@@ -85,13 +125,33 @@ function restoreBossProgress(data) {
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY)
+    retired = false
+    lastWritten = raw
+    resetId = 0
     if (!raw) return
     const data = JSON.parse(raw)
+    resetId = data.resetId || 0
     for (const key of numbers)
       if (Number.isSafeInteger(data.game[key]) && data.game[key] >= 0) gameManager[key] = data.game[key]
+    // Honor already-earned embers for this trip. Keep historical records beyond
+    // the new endpoint, but do not spawn an out-of-campaign encounter.
+    const best = Math.max(gameManager.wave, gameManager.maxWave)
+    const previous = (data.state.rekindle ??= {})
+    if (data.game.roadCleared == null && best > 140) previous.legacyRun = true
+    if (best > LAST_WAVE) previous.bestWave = Math.max(previous.bestWave || 0, best)
+    gameManager.maxWave = Math.min(best, LAST_WAVE)
+    gameManager.wave = Math.min(gameManager.wave, LAST_WAVE)
+    gameManager.roadCleared = best > LAST_WAVE || (best === LAST_WAVE && data.game.roadCleared === true)
     seedPrng(data.seed)
-    for (const [key, sys] of Object.entries(systems)) if (data.state[key]) sys.loadState(data.state[key])
+    for (const [key, sys] of Object.entries(systems)) {
+      if (sys === blueprints && blueprints.needsMigration(data.state.blueprints)) blueprints.migrate(data)
+      else if (sys === presets || data.state[key]) sys.loadState(data.state[key])
+    }
+    if (!data.state.bestiary)
+      bestiary.migrate(rekindle.bestWave, data.journey?.trophies, gameManager.roadCleared)
     Object.assign(journey, data.journey)
+    delete journey.autoOpen // Retire the old lock setting on the next save.
+    journey.finished = gameManager.roadCleared
     Object.assign(autoForgeSettings, data.filters, { discardTiers: new Set(data.filters?.discardTiers) })
     restoreBossProgress(data)
   } catch {
@@ -139,10 +199,10 @@ function startAutoSave() {
   }
   for (const key of [
     'waveChanged',
+    'enemySpawned',
     'tokensChanged',
     'essenceChanged',
     'forgeLevelChanged',
-    'lockpicksChanged',
     'scrapsChanged',
     'farmModeChanged',
     'heroLevelChanged',
@@ -155,9 +215,31 @@ function startAutoSave() {
     [tokenTreeManager, 'treeChanged'],
     [skillTreeManager, 'treeChanged'],
     [classManager, 'classChanged'],
+    [blueprints, 'changed'],
+    [rekindle, 'changed'],
     [itemBox, 'changed'],
+    [presets, 'changed'],
   ])
     unsubscribe.push(sys.on(key, schedule))
+  function checkReset() {
+    if (retired) return
+    try {
+      if (newerRun()) {
+        retired = true
+        window.location.reload()
+      }
+    } catch {
+      document.body.classList.add('save-error')
+    }
+  }
+  const changed = (e) => {
+    if (e.key === SAVE_KEY) checkReset()
+  }
+  const restored = (e) => {
+    if (e.persisted) checkReset()
+  }
+  window.addEventListener('storage', changed)
+  window.addEventListener('pageshow', restored)
   window.addEventListener('pagehide', save)
   const visibility = () => {
     if (document.hidden) save()
@@ -167,8 +249,10 @@ function startAutoSave() {
     doc = document
   return () => {
     unsubscribe.forEach((off) => off())
+    page.removeEventListener('storage', changed)
+    page.removeEventListener('pageshow', restored)
     page.removeEventListener('pagehide', save)
     doc.removeEventListener('visibilitychange', visibility)
   }
 }
-export const saveManager = { load, save, startAutoSave, offline }
+export const saveManager = { load, save, startAutoSave, offline, resetProgress }

@@ -19,7 +19,6 @@ import { itemBox } from '../src/items/itemBox.js'
 import { enemy } from '../src/combat/enemy.js'
 import { hero } from '../src/combat/hero.js'
 import { heroAutoAttack as strikes } from '../src/combat/heroAutoAttack.js'
-import { lockpickGame } from '../src/combat/lockpickGame.js'
 
 // Advance only to actual timer deadlines. Keep the game's own 1x intervals,
 // even when a callback cancels another attack or starts a new wave.
@@ -36,6 +35,7 @@ function installClock() {
   globalThis.setInterval = (fn, ms) => add(fn, ms, true)
   globalThis.clearInterval = globalThis.clearTimeout = (id) => timers.delete(id)
   Date.now = () => time
+  globalThis.performance = { now: () => time }
   return function until(done, timeout = 60000) {
     const end = time + timeout
     while (!done()) {
@@ -76,7 +76,6 @@ function run(route, seed, delay) {
     if (enemy.isBoss && side === 'hero') lowestHp = Math.min(lowestHp, hero.hp)
   })
   game.on('bossFailed', () => losses++)
-  game.on('chestKilled', (wave) => lockpickGame.autoOpen(wave))
   strikes.setEnemy(enemy)
   classes.setEnemy(enemy)
   classes.setHero(hero)
@@ -161,7 +160,7 @@ function waitForBoss(until, wave) {
 }
 
 // Spend only what the fights grant. Review AUTO's box between bosses.
-// No class, enchantment, paid reroll, chest aim assistance or repeat boss kill.
+// No class, enchantment, paid reroll or repeat boss kill.
 function followRoad(until, seed) {
   const data = { seed, autoBosses: 1 }
   let rolls = 0

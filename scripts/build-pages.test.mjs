@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('build-pages.mjs', import.meta.url))
-const audio = ['fire', 'forge', 'hit', 'music', 'ui', 'win']
+const audio = ['fire', 'forge', 'hit', 'music', 'music-whisperwood', 'music-caverns', 'music-ruins', 'music-abyss', 'ui', 'win']
 
 function temporary(t) {
   const dir = mkdtempSync(join(tmpdir(), 'emberbound-pages-'))

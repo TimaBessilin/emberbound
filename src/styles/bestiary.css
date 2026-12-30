@@ -1,0 +1,346 @@
+/* Header tools */
+#tools .field-book {
+  width: auto;
+  padding: 0 12px 0 5px;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--cream);
+}
+#wallet .rekindle {
+  position: relative;
+  background: linear-gradient(#542d28, #321d24);
+  box-shadow: inset 0 -4px #241220, inset 0 0 0 2px #975336;
+  color: #ffd899;
+  padding: 0 13px 1px 5px;
+  clip-path: var(--edge);
+  height: 46px;
+  font: 700 16px Georgia, serif;
+  gap: 4px;
+  flex: none;
+}
+#wallet .rekindle.kindled {
+  color: #ffedc1;
+  background: radial-gradient(ellipse at 20% 100%, #d85824, transparent 55%), linear-gradient(#8a4223, #4b2023);
+  box-shadow: inset 0 2px #ffdc8a, inset 0 -4px #733225, inset 0 0 0 2px #df843f;
+}
+.rekindle b {
+  font: bold 14px Menlo, monospace;
+  padding-left: 6px;
+  margin-left: 2px;
+  border-left: 1px solid #b87446;
+}
+.rekindle.kindled svg { filter: drop-shadow(0 0 4px #ff922766) }
+@media (prefers-reduced-motion: no-preference) {
+  .rekindle.kindled svg { animation: banked-heat 1.9s ease-in-out infinite alternate }
+  @keyframes banked-heat { to { filter: drop-shadow(0 0 6px #ff9227ae) brightness(1.2) } }
+}
+@media (max-width: 1100px) {
+  #tools .field-book { width: 44px; padding: 0 }
+  .field-book span { display: none }
+}
+@media (min-width: 811px) and (max-width: 1100px) {
+  .mast { gap: 14px }
+  #wallet { gap: 13px }
+  .money { gap: 4px; font-size: 14px }
+}
+@media (min-width: 811px) and (max-width: 950px), (max-width: 420px) {
+  #tools .speaker { padding: 0; width: 44px; min-width: 44px }
+  #tools .speaker span { display: none }
+}
+@media (max-width: 810px) {
+  #wallet:has(.rekindle) { height: 44px }
+  #wallet .rekindle { height: 44px; padding: 0 8px 1px 3px; font-size: 14px; gap: 2px }
+  .rekindle svg { width: 31px }
+  .rekindle b { font-size: 12px; padding-left: 4px }
+  #wallet:has(.rekindle) .money span { display: block }
+  #wallet:has(.rekindle) .money small { display: block; font-size: 10px }
+  #wallet:has(.rekindle) .money { gap: 3px; white-space: nowrap }
+}
+@media (max-width: 364px) {
+  #wallet:has(.rekindle) .money { font-size: 11px }
+  #wallet:has(.rekindle) .money svg { width: 16px }
+  #wallet .rekindle { font-size: 12px }
+  .rekindle svg { width: 25px }
+}
+
+/* A brass-bound catalogue and an illustrated field page. */
+/* Keep both leaves and the close button anchored when a longer entry opens.
+   The shared sheet cap still accounts for the device's safe area. */
+#sheet[data-screen='bestiary'] { width: min(780px, 96vw); height: 644px }
+#sheet[data-screen='bestiary'] #content {
+  flex: 1;
+  padding: 0;
+  background: #0e192a;
+}
+.guide-index, .folio {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.folio { scrollbar-color: #87472d #f0c784 }
+.field-guide {
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 43% 57%;
+  border: 4px solid #36212a;
+  box-shadow: inset 0 0 0 2px #90512e;
+}
+.guide-index {
+  padding: 19px 22px;
+  background:
+    linear-gradient(90deg, transparent 91%, #080e1e99),
+    repeating-linear-gradient(90deg, #fff1c003 0 1px, transparent 1px 5px), #142638;
+  border: 3px solid #95512d;
+  border-right: 6px double #be7841;
+}
+.guide-index h3 {
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cream);
+  font: bold 20px Georgia, serif;
+}
+.guide-index section + section { margin-top: 20px }
+.guide-index section + section h3 { color: var(--gold) }
+.guide-index small { margin-left: auto; color: #c3cfe2; font: 600 13px Menlo, monospace }
+.specimens {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 7px;
+}
+.specimens.royals { grid-template-columns: repeat(3,minmax(0,1fr)) }
+.specimens > * {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 61px;
+  background: #1e344b;
+  border: 1px solid #49607c;
+  box-shadow: inset 0 -4px #111f34;
+  border-radius: 3px;
+}
+.specimens.royals > * {
+  min-height: 77px;
+  background: radial-gradient(ellipse at bottom,#8c422a,#3a1e2c);
+  border-color: #b37345;
+  box-shadow: inset 0 -4px #271725;
+}
+.specimens .foe-bust { width: 44px; height: 44px }
+.royals .foe-bust { width: 60px; height: 60px }
+.specimens .undiscovered {
+  color: #8595aa;
+  font: bold 22px Georgia, serif;
+  background: #101d2e;
+  border-color: #2d4156;
+  box-shadow: inset 0 2px #0a1424;
+}
+.royals .undiscovered {
+  background: #281e28;
+  color: #b78f73;
+  border-color: #67483d;
+}
+.royals > *::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 5px;
+  background: #eaaa59;
+  clip-path: polygon(0 0,100% 0,100% 40%,70% 40%,70% 100%,30% 100%,30% 40%,0 40%);
+}
+.specimens button[aria-pressed="true"] {
+  background: radial-gradient(ellipse at bottom, #995725, #392733);
+  border-color: #ffce78;
+  box-shadow: inset 0 0 0 2px #ffbc61;
+}
+.specimens i {
+  position: absolute;
+  right: 5px;
+  bottom: 6px;
+  width: 10px;
+  height: 6px;
+  border-left: 3px solid #a1e6ca;
+  border-bottom: 3px solid #a1e6ca;
+  transform: rotate(-45deg);
+  filter: drop-shadow(1px 1px 1px black);
+}
+.folio {
+  min-width: 0;
+  border: 3px solid #8a482e;
+  border-left: none;
+  color: #382134;
+  background: linear-gradient(90deg, #b578473b, transparent 10%, transparent 97%, #b578473b),
+    linear-gradient(#f0bd78, #ffe3ab 45%, #efc282);
+  box-shadow: inset 0 0 0 3px #d29353;
+}
+.habitat { position: relative; border-bottom: 3px solid #8a482e }
+.habitat canvas { image-rendering: pixelated; display: block; width: 100%; height: auto }
+.habitat span {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  background: #782525;
+  border-inline: 2px solid #ffc969;
+  box-shadow: 0 3px #4b1f22;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffdfa0;
+  padding: 4px 8px;
+  font-weight: 800;
+  font-size: 13px;
+}
+.field-notes { padding: 12px 19px 19px }
+.field-notes h3 { margin: 0; font: 800 27px Georgia, serif; color: #3d1e20 }
+.field-notes .sighting { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; color: #684029; font-weight: 650; font-size: 13px; margin: 3px 0 7px }
+.vitals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 0; border-block: 1px solid #bc8454; font-weight: 750; font-size: 14px }
+.vitals svg+svg { margin-left: 12px }
+.moves { display: flex; gap: 5px; margin-top: 10px; flex-wrap: wrap }
+.moves button {
+  padding: 6px 10px;
+  min-height: 44px;
+  color: #fff2d7;
+  background: #4d3240;
+  box-shadow: inset 0 -3px #321f2a;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 3px;
+  gap: 6px;
+}
+.sovereign .moves button { background: #822f24; box-shadow: inset 0 -3px #57221f }
+.moves i { width: 8px; height: 10px; background: var(--gold); clip-path: polygon(0 0,100% 50%,0 100%) }
+#content .field-notes p { color: #402524; font-size: 14px; font-weight: 520; line-height: 1.4; margin: 9px 0 0 }
+.foe-traits {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  padding-top: 9px;
+  margin: 10px 0 0;
+  border-top: 1px solid #bc8454;
+  color: #402524;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 550;
+}
+.foe-traits dt { color: #701f25; font-weight: 800 }
+.foe-traits dd { margin: 0 }
+@media(max-width: 710px) {
+  .foe-traits { font-size: 13px; column-gap: 9px }
+  #sheet[data-screen='bestiary'] { width: min(450px,96vw); height: 790px }
+  .field-guide {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(48%) minmax(0, 1fr);
+    border-width: 2px;
+  }
+  .guide-index { padding: 7px 10px 10px; border-width: 2px; border-right-style: solid }
+  .guide-index h3 { font-size: 16px; margin-bottom: 5px; height: 20px }
+  .guide-index h3 svg { width: 21px; height: 21px }
+  .guide-index section + section { margin-top: 7px }
+  .specimens { gap: 4px }
+  .specimens.royals { grid-template-columns: repeat(6, minmax(0,1fr)) }
+  .specimens > *, .specimens.royals > * { min-height: 44px }
+  .specimens .foe-bust { width: 36px; height: 36px }
+  .specimens i { right: 3px; bottom: 4px; width: 8px; height: 5px; border-width: 2px }
+  .folio { border: 2px solid #8a482e; border-top: none }
+  .habitat span { font-size: 12px; padding: 2px 5px }
+  .field-notes { padding: 9px 13px 13px }
+  .field-notes h3 { font-size: 22px }
+  #content .field-notes p { margin-top: 7px; font-size: 13px }
+  .field-notes .sighting, .vitals { font-size: 12px }
+  .moves { gap: 4px; margin-top: 6px }
+  .moves button { font-size: 12px; padding: 5px 7px; gap: 4px; flex: auto }
+}
+@media(min-width: 408px) and (max-width:710px) {
+  .specimens { grid-template-columns: repeat(8,minmax(0,1fr)) }
+}
+.habitat .move-power:not(:empty) {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #111222f0;
+  color: var(--cream);
+  border-top: 1px solid #f7a95f;
+}
+.moves button.demonstrating { background: #452126; color: #ffdb8e; box-shadow: inset 0 -3px #df803f }
+
+#location .steps.marked-gate {
+  background: linear-gradient(90deg, #672435, #261624);
+  box-shadow: inset 0 0 0 2px #ea9559;
+}
+#location .marked-gate b { color: #ffdc98 }
+.blood-mark {
+  position: absolute;
+  left: 3px;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  background: #8c2735;
+  border: 2px solid #edab59;
+  padding: 1px 0 5px;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
+}
+.blood-title, .quarry {
+  background: #522333;
+  border-left: 3px solid #f0ac59;
+  color: #ffe1a9;
+  font: 600 13px/1.45 var(--sans, sans-serif);
+}
+.blood-title { display: inline-block; white-space: nowrap; margin-left: 10px; padding: 3px 7px }
+.quarry { padding: 7px 10px; margin: 6px 0 }
+.quarry b { margin-left: 8px }
+#content .field-notes .quarry p { margin: 2px 0 0; color: #ffe1d3 }
+
+.iron-atk { margin-left: auto; color: #274763; font-size: 13px }
+.road-move {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #bc8454;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  font-size: 15px;
+  color: #712724;
+}
+.road-move strong { color: inherit }
+.road-move span { font-weight: 700; font-size: 12px }
+#content .road-move p { margin: 0; width: 100% }
+.road-move.on-road {
+  padding: 7px 10px;
+  background: #742c2e;
+  color: #ffe1a9;
+  border-top: 0;
+  box-shadow: inset 3px 0 #be4b2a;
+}
+#content .road-move.on-road p { color: #fff1d4 }
+
+.moves:has(button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 350px) {
+  .field-notes h3:has(.blood-title) { font-size: 19px }
+  .blood-title { margin-left: 6px; font-size: 11px }
+  .vitals { gap: 3px; font-size: 11px }
+  .vitals svg + svg { margin-left: 3px }
+  .iron-atk { font-size: 11px }
+}
+@media (max-width: 710px) {
+  .blood-mark { left: 1px; border-width: 1px; padding-bottom: 4px }
+  .blood-mark svg { width: 14px; height: 14px }
+}
+
+@media (min-width: 530px) and (max-width: 710px) and (max-height: 480px) {
+  #sheet[data-screen='bestiary'] { width: 96vw }
+  .field-guide { grid-template-columns: 41% 59%; grid-template-rows: minmax(0, 1fr) }
+  .specimens { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .specimens.royals { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}

@@ -1,23 +1,33 @@
-import { compareView } from './ui/compare.js'
-import { heroPanel, statsView, portrait as knightPortrait, classAvailable } from './ui/heroPanel.js'
+import { rekindle } from './core/reforgeJourney.js'
+import { bestiaryView, bookMark, selectFoe, drawSpecimen } from './ui/bestiary.js'
+import { hearthView, confirmFire, rekindleButton, resetDraft, getDraft, pickDraft, preparingGear, resetLeave } from './ui/rekindle.js'
+import { blueprints, BLUEPRINTS } from './core/blueprints.js'
+import { blueprintBook, scrollIcon } from './ui/blueprints.js'
+import { stash } from './ui/stash.js'
+import { compareView, drawFitting } from './ui/compare.js'
+import { skillPaths, skillsPanel, skillTreeIcon } from './ui/skillsPanel.js'
+import { heroPanel, statsView, portrait as knightPortrait } from './ui/heroPanel.js'
 import { roadView } from './ui/road.js'
 import { gearView, drawLoadout, slotView, selectSet, viewedSet } from './ui/wardrobe.js'
+import { presets } from './items/presets.js'
+import { presetAction, showingPresets, presetView, drawPresets, reservedPiece } from './ui/presets.js'
+import { skillIcon, passiveIcon } from './ui/skillIcons.js'
 import { treeView, selectNode } from './ui/trees.js'
 import { gameManager as g } from './core/gameManager.js'
 import { classManager as classes, CLASS_DEFS } from './core/classManager.js'
 import { heroLevelManager as level } from './core/heroLevelManager.js'
 import { saveManager, journey as run } from './core/saveManager.js'
 import { upgradeManager as upgrades, UPGRADES } from './core/upgradeManager.js'
-import { tokenTreeManager as tokens, TOKEN_TREE } from './core/tokenTreeManager.js'
+import { tokenTreeManager as tokens } from './core/tokenTreeManager.js'
 import { skillTreeManager as skills } from './core/skillTreeManager.js'
-import { BALANCE, bossStats } from './core/balance.js'
+import { BALANCE, REGION_GATES as gates, LAST_WAVE } from './core/balance.js'
 import { hero } from './combat/hero.js'
-import { enemy } from './combat/enemy.js'
+import { enemy, BOSS_NAMES } from './combat/enemy.js'
 import { heroAutoAttack as attack } from './combat/heroAutoAttack.js'
-import { lockpickGame as lock } from './combat/lockpickGame.js'
 import { equipmentManager as gear } from './items/equipmentManager.js'
 import { itemBox as box } from './items/itemBox.js'
 import {
+  ARMOR_SLOTS,
   UNIQUE_ITEMS as recipes,
   generateUnique,
   generate,
@@ -25,13 +35,17 @@ import {
   forgeTierWeights,
   CLASS_ARMOR_TYPE,
 } from './items/itemData.js'
+import { inscribe } from './items/runes.js'
 import { ENCHANT_COST, applyEnchantment, ENCHANTMENTS } from './items/enchantmentData.js'
-import { forgeRandom, shouldDiscard, autoForgeSettings as filter } from './items/forgeService.js'
+import { canOrder, recipeCost, forgeOrder, forgeRandom, shouldDiscard, autoForgeSettings as filter } from './items/forgeService.js'
 import { questManager as quests } from './quests/questManager.js'
-import { panorama } from './ui/panorama.js'
 import { icon, brand } from './ui/pixels.js'
-import { strike, unlockSound, setMuted, getVolumes, setVolume, hasAudio } from './ui/audio.js'
+import { strike, unlockSound, setMuted, getVolumes, setVolume, hasAudio, setMusicZone } from './ui/audio.js'
 import { initScene } from './scene/scene.js'
+import { connectSkills } from './scene/skills/live.js'
+import { enemyBust } from './scene/foes/roster.js'
+import { bossIntent, bossDetails } from './ui/bossIntent.js'
+import { createBossMechanics } from './combat/bossMechanics.js'
 
 const $ = (id) => document.getElementById(id)
 const html = (id, markup) => {
@@ -43,7 +57,7 @@ const html = (id, markup) => {
   if (focus) el.querySelector('[data-do="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true })
 }
 const btn = (act, text, style = '', disabled = false, label = '') =>
-  `<button data-do="${act}" class="${style}" ${/^(tab:|pick:|filter:|tier:|toggle:|auto$|mute$)/.test(act) ? 'aria-pressed="' + (style.includes('active') || style.includes('chosen') || style.includes('enabled')) + '"' : ''} ${disabled ? 'disabled' : ''} ${label ? 'aria-label="' + label + '"' : ''}>${text}</button>`
+  `<button data-do="${act}" class="${style}" ${/^(tab:|random$|patterns$|pick:|filter:|tier:|auto$|mute$)/.test(act) ? 'aria-pressed="' + (style.includes('active') || style.includes('chosen') || style.includes('enabled')) + '"' : ''} ${disabled ? 'disabled' : ''} ${label ? 'aria-label="' + label + '"' : ''}>${text}</button>`
 const row = (a, b) => `<div class="row">${a}${b}</div>`
 const note = (t) => `<p>${t}</p>`
 const price = (n, key = 'scrap') =>
@@ -52,8 +66,7 @@ const escape = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 
 const tag = (n, t) => `<span class="rank t${t}">${n}</span>`
 const areas = ['Briar Fields', 'Whisperwood', 'Echo Caverns', 'Sunken Ruins', 'The Abyss']
-const gates = [1, 20, 40, 80, 140],
-  zone = () => gates.findLastIndex((n) => g.wave >= n)
+const zone = () => gates.findLastIndex((n) => g.wave >= n)
 const slots = {
   leftHand: 'Weapon',
   rightHand: 'Shield',
@@ -66,14 +79,13 @@ const slots = {
 }
 const sound = (type) => {
   if (run.muted) return
-  if (type === 'forge')
-    setTimeout(() => {
-      if (!run.muted && !document.hidden) strike('forge')
-    }, 245)
-  else strike(type)
+  if (!document.hidden) strike(type)
 }
 let locationChoice = 0,
-  draft = 'random'
+  draft = 'emberblade',
+  draftArmor = 'any',
+  orderArmor = 'any',
+  requestedSet = 'any'
 let tab = 'forge',
   recipe = 'random',
   second = 'thornmail',
@@ -102,6 +114,12 @@ function placeNotice() {
     const map = $('location').getBoundingClientRect()
     if (map.top < y + height && map.bottom > y && scrollY > 0) y = map.bottom + 4
   }
+  // A hunt reward must leave its own entry point usable, even with
+  // a long notification or a narrow wallet.
+  const brazier = $('wallet').querySelector('.rekindle')?.getBoundingClientRect()
+  if (brazier && brazier.bottom > y && brazier.top < y + notice.offsetHeight &&
+    brazier.right > (innerWidth - notice.offsetWidth) / 2)
+    y = Math.ceil($('location').getBoundingClientRect().bottom) + 4
   notice.style.top = 'max(' + y + 'px,env(safe-area-inset-top,0px))'
 }
 function syncNotice() {
@@ -110,13 +128,7 @@ function syncNotice() {
     remaining -= performance.now() - started
     timer = null
   }
-  if (
-    !notices.length ||
-    dialog.open ||
-    document.hidden ||
-    hovered ||
-    notice.contains(document.activeElement)
-  )
+  if (!notices.length || dialog.open || document.hidden || hovered || notice.contains(document.activeElement))
     return
   if ($('announcements').textContent !== notices[0]) $('announcements').textContent = notices[0]
   started = performance.now()
@@ -168,26 +180,23 @@ window.addEventListener('scroll', placeNotice, { passive: true })
 let review = []
 let cursor = 0
 let lastReviewed = null
-let reviewNote = ''
 let decisionTime = -Infinity
 function startReview(type, armorType) {
-  review = box
-    .getAll()
+  stash.reset()
+  review = presets.spares()
     .filter((item) => (!type || item.type === type) && (!armorType || item.armorType === armorType))
   cursor = type ? 0 : Math.max(0, review.indexOf(lastReviewed))
   selection = review[cursor]
-  reviewNote = ''
   open('stash')
 }
-function pageReview(index, message = '') {
+function pageReview(index) {
   if (!review[index]) return
   cursor = index
   selection = review[index]
-  reviewNote = message
   $('content').scrollTop = 0
 }
 function reviewControls() {
-  if (!review.length) return ''
+  if (stash.grid || !review.length) return ''
   const count = '<span aria-live="polite">' + (cursor + 1) + ' / ' + review.length + '</span>'
   if (review.length === 1) return '<div class="browse">' + count + '</div>'
   return (
@@ -198,15 +207,14 @@ function reviewControls() {
     '</div>'
   )
 }
-function finishReview(message) {
+function finishReview() {
   review.splice(cursor, 1)
   if (cursor >= review.length) {
     lastReviewed = null
     back()
-    toast(message)
     return
   }
-  pageReview(cursor, message)
+  pageReview(cursor)
   // A second Enter must never confirm a decision for the next piece.
   $('sheetBar').querySelector('[data-do="close"]').focus({ preventScroll: true })
 }
@@ -215,7 +223,7 @@ const stack = []
 let opener = ''
 function open(name) {
   if (!dialog.open) opener = document.activeElement?.dataset.do
-  if (dialog.open && name !== modal && !['lock', 'camp'].includes(name)) {
+  if (dialog.open && name !== modal && name !== 'camp') {
     stack.push({
       modal,
       offset: $('content').scrollTop,
@@ -223,24 +231,28 @@ function open(name) {
       slot: modal === 'slot' ? lastSlot : null,
     })
   } else if (name !== modal) stack.length = 0
+  if (name === 'hearth') resetLeave()
+  if (name === 'confirmFire') resetDraft()
+  if (name === 'bestiary') selectFoe(undefined, enemy.name)
   if (name === 'map') {
     locationChoice = zone()
     collected = ''
   }
-  if (name === 'patterns') draft = recipes[recipe] ? recipe : 'random'
   modal = name
   renderDialog()
   if (!dialog.open) dialog.showModal()
   hovered = false
   syncNotice()
   $('content').scrollTop = 0
-  $('sheetBar').querySelector('[data-do="close"]').focus({ preventScroll: true })
+  const focus = name === 'confirmReset'
+    ? $('content').querySelector('[data-do="back"]')
+    : $('sheetBar').querySelector('[data-do="close"]')
+  focus.focus({ preventScroll: true })
 }
 function close() {
   if (modal === 'stash' && review.includes(selection)) lastReviewed = selection
   if (modal === 'compare' && run.pending) {
     box.keep(run.pending)
-    toast(run.pending.name + ' stashed')
     run.pending = null
   }
   modal = ''
@@ -252,7 +264,14 @@ function close() {
     document.querySelector('[data-do="' + CSS.escape(opener) + '"]')?.focus({ preventScroll: true })
 }
 let lastSlot
+function showPlanPage(page) {
+  pickDraft(page)
+  renderDialog()
+  $('content').scrollTop = 0
+  $('content').focus({ preventScroll: true })
+}
 function back() {
+  if (modal === 'confirmFire' && preparingGear()) return showPlanPage('routes')
   const saved = stack.pop()
   if (!saved) {
     close()
@@ -282,7 +301,8 @@ function wallet() {
     '<span class="money">' + icon(id, 26) + '<span><small>' + name + '</small>' + value + '</span></span>'
   html(
     'wallet',
-    currency('scrap', g.scraps + '<i> / ' + g.maxScraps + '</i>', 'Scrap') +
+    (run.trophies.length || rekindle.count || rekindle.preview().ready ? rekindleButton() : '') +
+      currency('scrap', g.scraps + '<i> / ' + g.maxScraps + '</i>', 'Scrap') +
       (g.essence || run.trophies.length ? currency('essence', g.essence, 'Essence') : '') +
       (g.tokens || run.lesson >= 2 ? currency('tokens', g.tokens, 'Tokens') : '')
   )
@@ -292,6 +312,7 @@ function wallet() {
     `<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${path}"/></svg>`
   html(
     'tools',
+    btn('bestiary', bookMark + '<span>Bestiary</span>', 'tool field-book', false, 'Bestiary') +
     btn(
       'mute',
       line(
@@ -304,21 +325,28 @@ function wallet() {
       'tool speaker' + (quiet && hasAudio() ? ' enabled' : ''),
       false,
       !hasAudio() ? 'Audio settings' : quiet ? 'Enable sound' : 'Mute sound'
-    ) +
-      btn('settings', line('M3 6h5m4 0h9M8 4h4v4H8zM3 17h10m4 0h4m-8-2h4v4h-4z'), 'tool', false, 'Settings')
+    ) + btn('settings', line('M3 6h5m4 0h9M8 4h4v4H8zM3 17h10m4 0h4m-8-2h4v4h-4z'), 'tool', false, 'Settings')
   )
 }
+function shortHP(value) {
+  if (value < 100000) return value
+  const power = Math.floor(Math.log10(value) / 3)
+  if (power > 4) return value.toExponential(1)
+  return parseFloat((value / 1000 ** power).toPrecision(3)) + ['', 'k', 'M', 'B', 'T'][power]
+}
+function currentRoad() {
+  return rekindle.route ? rekindle.route[0].toUpperCase() + rekindle.route.slice(1) + ' Road' : ''
+}
+
 function field() {
-  panorama($('night'), zone())
   const rewardReady = quests.getActiveQuests().some((q) => q.claimable)
   const farm = g.farmMode.active
-  const waiting = enemy.isChest && enemy.hp <= 0 && !lock.finished
-  const action = waiting
-    ? btn('lock', 'Pick the lock', 'primary challenge')
-    : farm
-      ? btn('boss', 'Retry boss', 'primary challenge', enemy.isChest)
-      : ''
+  const intent = farm ? null : bossIntent(enemy)
+  const action = farm ? btn('boss', 'Retry boss', 'primary challenge')
+    : intent ? '<button id="forecast" class="boss-intent" data-do="enemy" aria-haspopup="dialog"></button>' : ''
   const stage = ((g.wave - 1) % 5) + 1
+  const hunt = rekindle.hunting(g.wave + 5 - stage)
+  const gate = hunt ? (enemy.mechanics?.missed ? 'Miss' : 'Hunt') : 'Wave'
   const path = [1, 2, 3, 4]
     .map((i) => `<i class="${i < stage ? 'done' : i === stage ? 'now' : ''}"></i>`)
     .join('')
@@ -327,23 +355,28 @@ function field() {
     btn(
       'map',
       icon('map', 25) +
-        areas[zone()] +
+        (rekindle.route ? `<span class="road-label">${areas[zone()]}<small class="${rekindle.route}">${currentRoad()}</small></span>` : areas[zone()]) +
         '<span class="scroll-icon">' +
         icon('quests', 22) +
         (rewardReady ? '<i></i>' : '') +
         '</span>',
       'location',
       false,
-      'Journey, map for ' + areas[zone()] + (rewardReady ? ', collect quest rewards' : ', quests')
+      'Journey, map for ' + areas[zone()] + (rekindle.route ? ', ' + currentRoad() : '') + (rewardReady ? ', collect quest rewards' : ', quests')
     ) +
-      `<div class="march"><div class="steps ${enemy.isBoss ? 'fighting' : stage === 5 ? 'ready' : ''}" role="img" aria-label="Wave ${g.wave}, ${stage === 5 ? 'boss wave' : 5 - stage + ' to boss'}"><b>Wave ${g.wave}</b><div class="rail">${path}</div>${icon('bossMark', 32)}</div>${action}</div>`
+      `<div class="march"><div class="steps ${hunt ? 'marked-gate ' : ''}${enemy.isBoss ? 'fighting' : stage === 5 ? 'ready' : ''}" role="img" aria-label="${gate} ${g.wave}, ${g.atSummit ? 'road complete' : stage === 5 ? 'boss wave' : 5 - stage + ' to boss'}"><b>${gate} ${g.wave}</b><div class="rail">${path}</div>${icon(g.atSummit ? 'crown' : 'bossMark', 32)}</div>${action}</div>`
   )
-  function health(name, obj, enemySide, portrait) {
+  if (intent) {
+    html('forecast', intent.content)
+    $('forecast').classList.toggle('imminent', intent.danger)
+    $('forecast').style.setProperty('--strength', intent.progress)
+  }
+  function health(name, obj, enemySide) {
     const hp = Math.max(0, Math.ceil(obj.hp))
     return btn(
       enemySide ? 'enemy' : 'hero',
-      (enemySide ? icon(portrait, 40) : knightPortrait()) +
-        `<div class="meter"><div><b>${name}</b><span>${hp} / ${obj.maxHp}</span></div><div class="bar"><i style="width:${(hp / obj.maxHp) * 100}%"></i></div></div>`,
+      (enemySide ? enemyBust(obj.name) || icon('stash', 40) : knightPortrait()) +
+        `<div class="meter"><div><b>${name}</b><span>${shortHP(hp)} / ${shortHP(obj.maxHp)}</span></div><div class="bar"><i style="width:${(hp / obj.maxHp) * 100}%"></i></div></div>`,
       enemySide ? 'opponent' : 'knight'
     )
   }
@@ -351,24 +384,30 @@ function field() {
     'health',
     health(CLASS_DEFS[classes.selectedClass]?.name || 'Knight', hero, false) +
       '<span class="versus">vs</span>' +
-      health(
-        (enemy.affix ? '★ ' : '') + enemy.name,
-        enemy,
-        true,
-        enemy.isBoss ? 'crown' : enemy.isChest ? 'stash' : enemy.name === 'Goblin' ? 'goblin' : 'skull'
-      )
+      health((enemy.affix ? '★ ' : '') + enemy.name, enemy, true)
   )
   scene.update({
-    clocks: () => [attack._due, enemy._due],
+    encounterId: enemy.encounterId,
+    enemyClock: () => ({
+      interval: enemy.attackInterval,
+      move: enemy.mechanics?.preview,
+      until: enemy.hp <= 0 ? Infinity : enemy._due - performance.now(),
+    }),
+    playerClock: () => ({
+      interval: attack._interval,
+      until: enemy.hp > 0 ? attack._due - performance.now() : Infinity,
+      combo: gear.getSlot('leftHand')?.unique === 'maul' ? attack._maulChain === 1 : attack._daggerChain === 2,
+    }),
     wave: g.wave,
     zone: zone(),
     forgeLevel: g.forgeLevel,
+    journeys: rekindle.count,
     trophies: run.trophies.length,
     gear: gear._slots,
     heroClass: classes.selectedClass,
+    skills: classes,
     enemyName: enemy.name,
     boss: enemy.isBoss,
-    chest: enemy.isChest,
     waiting: farm,
     farming: farm,
   })
@@ -376,31 +415,39 @@ function field() {
 // This is a receipt, never a second reward. The combat event already
 // credited essence. The saved receipt survives a reload during the flourish.
 function triumph() {
-  const { name, wave, amount, first } = run.receipt
-  const final = wave === 140
+  const { name, wave, amount, first, fragment } = run.receipt
+  const scroll = fragment && run.lesson >= 2 && Object.hasOwn(recipes, fragment.id)
+    ? btn('scroll:' + fragment.id, scrollIcon(fragment.pieces, fragment.total, 36) +
+        '<span>' + recipes[fragment.id].name + '<small>' + fragmentLabel(fragment) + '</small></span> ›',
+        'scroll-reward' + (fragment.completed ? ' learned' : ''))
+    : ''
+  const final = wave === LAST_WAVE
   const upgrade = g.essence >= g.forgeUpgradeCost && !final
   const title = final
-    ? 'The Abyss conquered'
+    ? (run.receipt.routeReward ? 'Blood Road conquered' : 'The Abyss conquered')
     : first
       ? wave === 5
         ? 'First crown'
         : 'New trophy'
       : 'Victory'
-  const action = upgrade
-    ? btn(
-        'promote',
-        icon('anvil', 28) + ' Upgrade forge ' + price(g.forgeUpgradeCost, 'essence'),
-        'main-action primary'
-      )
-    : btn('continue', 'Continue', 'main-action primary')
+  const action = final
+    ? btn('hearth', icon('ember', 26) + ' Rekindle', 'main-action primary')
+    : upgrade
+      ? btn(
+          'promote',
+          icon('anvil', 28) + ' Upgrade forge ' + price(g.forgeUpgradeCost, 'essence'),
+          'main-action primary'
+        )
+      : btn('continue', 'Continue', 'main-action primary')
   return `<section class="triumph ${final ? 'conquered' : ''}" aria-label="Victory">
-    <div class="standard">${icon(first ? 'crown' : 'bossMark', 78)}<i></i></div>
+    <div class="standard">${enemyBust(name) || icon(first ? 'crown' : 'bossMark', 78)}<i></i></div>
     <div class="honors"><strong>${title}</strong>
       <h2>${escape(name)}</h2>
       <small>Wave ${wave} cleared</small>
-      <div class="bounty">${icon('essence', 25)} +${amount} essence</div>
+      <div class="bounty">${icon('essence', 25)} +${amount} essence${Number.isSafeInteger(run.receipt.routeReward) && run.receipt.routeReward > 0 ? icon('ember', 23) + '+' + run.receipt.routeReward + ' embers' : ''}</div>
+      ${scroll}
     </div>
-    ${upgrade ? btn('continue', '×', 'tool', false, 'Return to forge') : ''}
+    ${upgrade || final ? btn('continue', '×', 'tool', false, 'Return to forge') : ''}
   </section>${action}`
 }
 function bench() {
@@ -408,16 +455,15 @@ function bench() {
   const start = !run.lesson,
     pair = run.lesson === 1
   const id = start ? 'emberblade' : pair ? second : recipe
-  const cost = start || pair || id === 'random' ? 1 : 5
+  const cost = start || pair ? 1 : recipeCost(id, orderArmor)
   const proj = recipes[id]
-  const desc =
-    proj?.description ||
-    (id === 'random'
-      ? g.pityCounter >= BALANCE.FORGE_PITY_LIMIT - 1
-        ? 'C or better guaranteed'
-        : 'C+ within ' + (BALANCE.FORGE_PITY_LIMIT - g.pityCounter) + ' rolls'
-      : 'Guaranteed slot')
-  const name = proj?.name || slots[id] || 'Random gear'
+  const modes = start || pair ? '' : `<div class="forge-modes" role="group" aria-label="Forge mode">
+    ${btn('random', icon('anvil', 23) + ' Random', id === 'random' ? 'chosen' : '')}
+    ${btn('patterns', scrollIcon(3, 3, 22) + ' Blueprint <span aria-hidden="true">›</span>', id !== 'random' ? 'chosen' : '')}
+  </div>`
+  const variant = !start && !pair && orderArmor !== 'any' ? orderArmor[0].toUpperCase() + orderArmor.slice(1) + ' ' : ''
+  const name = proj?.name || (slots[id] ? variant + slots[id] : 'Random gear')
+  const art = variant ? { type: id, armorType: orderArmor } : id
   const choose = pair
     ? `<div class="choices">${['thornmail', 'crown'].map((k) => btn('pick:' + k, icon(k, 30) + recipes[k].name, k === second ? 'chosen' : '')).join('')}</div>`
     : ''
@@ -427,7 +473,7 @@ function bench() {
       ? id === 'thornmail'
         ? '+8 defense <span class="armor-type">Heavy</span>'
         : '+7 defense <span class="armor-type">Death</span>'
-      : btn('patterns', 'Recipes  ›', 'text')
+      : ''
   return (
     row(
       '<h2>' + (pair ? 'Choose armor' : 'Forge') + '</h2>',
@@ -452,7 +498,10 @@ function bench() {
           : '<span>Level ' + g.forgeLevel + '</span>') +
         '</div>'
     ) +
-    `<div class="project ${pair ? 'pair' : ''}">${choose}<div class="rays">${icon(id, 100)}</div><h3>${name}</h3><div class="perk">${hint}</div><p>${desc}</p></div>` +
+    `<div class="project ${pair ? 'pair' : ''}">${choose}<div class="rays">${icon(art, 100)}</div><h3>${name}</h3>
+      ${hint ? '<div class="perk">' + hint + '</div><p>' + proj.description + '</p>' : ''}
+    </div>` +
+    modes +
     btn(
       'craft',
       icon('forge', 28) +
@@ -474,42 +523,42 @@ function bench() {
   )
 }
 
-const talentReady = () => Object.keys(TOKEN_TREE).some((id) => tokens.canBuy(id))
-const skillReady = () =>
-  !!classes.selectedClass && skills.nodesForClass(classes.selectedClass).some(([id]) => skills.canBuy(id))
 function panel() {
+  const spares = presets.spares()
   const starter = run.lesson < 2 && tab === 'forge'
+  const paths = starter ? [] : skillPaths()
+  const markers = {
+    forge: tab !== 'forge' && run.receipt && !celebrating,
+    hero: level.statPoints > 0,
+    growth: paths.some(path => path.ready),
+  }
   html(
     'tabs',
     starter
       ? ''
-      : Object.entries({ forge: 'Forge', gear: 'Gear', hero: 'Hero' })
+      : Object.entries({ forge: 'Forge', gear: 'Gear', growth: 'Skills', hero: 'Hero' })
           .map(([k, n]) =>
             btn(
               'tab:' + k,
-              icon(k, 26) +
-                n +
-                ((k === 'forge' && tab !== 'forge' && run.receipt && !celebrating) ||
-                (k === 'hero' &&
-                  (level.statPoints ||
-                    talentReady() ||
-                    skillReady() ||
-                    classAvailable() ||
-                    Object.keys(UPGRADES).some((id) => upgrades.canBuy(id, g.essence))))
-                  ? '<i></i>'
-                  : ''),
+              (k === 'growth' ? skillTreeIcon : icon(k, 26)) + n + (markers[k] ? '<i></i>' : ''),
               k === tab ? 'active' : ''
             )
           )
           .join('')
   )
-  html('work', tab === 'forge' ? bench() : tab === 'gear' ? gearView() : heroPanel())
-  if (tab === 'gear') drawLoadout()
+  const content = tab === 'forge' ? bench()
+    : tab === 'gear' && showingPresets() ? presetView()
+    : tab === 'gear' ? gearView(spares)
+    : tab === 'growth' ? skillsPanel(paths)
+    : heroPanel()
+  html('work', content)
+  if (tab === 'gear' && showingPresets()) drawPresets()
+  else if (tab === 'gear') drawLoadout()
   html(
     'tray',
-    run.lesson < 2 || tab === 'hero'
+    run.lesson < 2
       ? ''
-      : btn('stash', icon('stash', 23) + 'Stash <b>' + box.getAll().length + '</b>', 'stash') +
+      : btn('stash', icon('stash', 23) + 'Stash <b>' + spares.length + '</b>', 'stash') +
           btn(
             'auto',
             '<span>Auto forge<small>1 scrap / 2s</small></span><i class="switch ' +
@@ -524,32 +573,37 @@ function panel() {
             '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18L14 13v6l-4 2v-8z"/></svg>',
             'filters',
             false,
-            g.forgeLevel >= 10 ? 'Loot filters and chest settings' : 'Loot filters'
+            'Loot filters'
           )
   )
 }
 
 function abilities() {
   const nodes = skills.nodesForClass(classes.selectedClass).filter(([key]) => skills.getLevel(key) > 0)
+  const resource = classes.getResource?.()
+  const meter = resource
+    ? `<span class="resource">${passiveIcon(classes.selectedClass, 17)}${resource.label} ${resource.value}/${resource.max}</span>`
+    : ''
   html(
     'abilities',
-    nodes
-      .map(([id, node]) => {
-        const remaining = Math.ceil(classes.getSkillCooldownRemaining(id) / 1000)
-        const charges = classes.getChargesFor(id)
-        const active = classes.isSkillActive(id) || charges > 0
-        return (
-          '<span class="combat-effect ' +
-          (active ? 'active' : '') +
-          '">' +
-          icon(node.icon, 17) +
-          node.label +
-          ' <b>' +
-          (charges > 0 ? '×' + charges : active ? 'Active' : remaining + 's') +
-          '</b></span>'
-        )
-      })
-      .join('')
+    meter +
+      nodes
+        .map(([id, node]) => {
+          const remaining = Math.ceil(classes.getSkillCooldownRemaining(id) / 1000)
+          const charges = classes.getChargesFor(id)
+          const active = classes.isSkillActive(id) || charges > 0
+          return (
+            '<span class="combat-effect ' +
+            (active ? 'active' : '') +
+            '">' +
+            skillIcon(id, 17) +
+            node.label +
+            ' <b>' +
+            (charges > 0 ? '×' + charges : active ? 'Active' : remaining + 's') +
+            '</b></span>'
+          )
+        })
+        .join('')
   )
 }
 function render() {
@@ -563,6 +617,7 @@ function render() {
 function equip(item) {
   const previous = gear.equip(item)
   if (previous) box.keep(previous)
+  presets.syncActive()
   g.fireEquipChanged()
   hero.recalculateMaxHp()
   if (run.lesson >= 2) {
@@ -572,38 +627,59 @@ function equip(item) {
 function spend(n) {
   return g.spendScrap(n)
 }
+function fragmentLabel(drop) {
+  return drop.completed ? 'Blueprint learned' : drop.pieces + ' / ' + drop.total + ' fragments'
+}
+
 function craft() {
   const lesson = run.lesson
-  const cost = lesson < 2 || recipe === 'random' ? 1 : 5
-  if (!spend(cost)) return
+  let item
   if (lesson < 2) {
-    equip(generateUnique(lesson === 0 ? 'emberblade' : second))
+    if (!spend(1)) return
+    const id = lesson === 0 ? 'emberblade' : second
+    item = generateUnique(id)
+    equip(item)
     run.lesson++
+    const drop = blueprints.teach(id)
+    if (lesson === 1 && drop) {
+      run.lastPage = id
+      toast(item.name + '  ' + fragmentLabel(drop))
+    }
   } else {
-    const item =
-      recipe === 'random'
-        ? forgeRandom()
-        : recipes[recipe]
-          ? generateUnique(recipe, g.rollForgeTier())
-          : generate(recipe, g.rollForgeTier())
+    const prev = blueprints.get(recipe)?.level
+    item = forgeOrder(recipe, orderArmor)
+    if (!item) return
+    const page = blueprints.get(recipe)
+    if (page && page.level > prev) toast(item.name + ' mastery ' + page.level + '  +'+page.bonus+'% extra roll chance')
     run.pending = selection = item
     open('compare')
   }
   g.fireItemForged()
-  scene.forge()
-  sound('forge')
+  scene.forge(item, { toHero: lesson < 2 })
 }
 function act(action) {
   const [name, key] = action.split(':')
-  if (['drop', 'reroll', 'equip', 'keep'].includes(name)) {
+  if (name === 'eraseProgress') {
+    if (modal !== 'confirmReset' || !dialog.open) return
+    if (saveManager.resetProgress()) window.location.reload()
+    else toast('Could not reset progress. Check browser storage.')
+    return
+  }
+  if (['drop', 'reroll', 'equip', 'keep', 'enchant'].includes(name)) {
     const now = performance.now()
     if (now - decisionTime < 320) return
     decisionTime = now
   }
   if (name === 'tab') {
     if (tab !== key) sound('ui')
+    if (key === 'gear') presetAction('gear')
     tab = key
     $('work').scrollTop = 0
+  } else if (name === 'preset' && tab === 'gear' && !modal) {
+    if (presetAction(key)) {
+      hero.recalculateMaxHp()
+      sound('heal')
+    } else sound('ui')
   } else if (name === 'craft') craft()
   else if (name === 'pick') {
     second = key
@@ -627,18 +703,16 @@ function act(action) {
   else moreActions(name, key)
   if (modal === 'settings') renderDialog()
   render()
-  if (
-    (name === 'tab' || name === 'hero' || name === 'findGear') &&
-    matchMedia('(max-width:810px)').matches
-  ) {
-    const area =
-      tab === 'hero'
-        ? document.querySelector('.hero-paths')
-        : tab === 'gear'
-          ? document.querySelector('.ward-set')
-          : null
-    if (area) area.closest('.workshop').scrollIntoView({ block: 'nearest' })
-    else if (tab === 'forge') window.scrollTo(0, 0)
+  if (name === 'preset' && !modal && document.activeElement === document.body) {
+    const work = $('work')
+    const next = work.querySelector('[data-do="preset:done"], [data-do="preset:open"]') ||
+      work.querySelector('.kit-model[aria-pressed="true"]')
+    next?.focus({ preventScroll: true })
+  }
+  if (name === 'pattern' && !modal) $('work').closest('.workshop').scrollIntoView({ block: 'nearest' })
+  if ((name === 'tab' || name === 'hero' || name === 'findGear') && matchMedia('(max-width:810px)').matches) {
+    if (tab === 'forge') window.scrollTo(0, 0)
+    else $('work').closest('.workshop').scrollIntoView({ block: 'nearest' })
   }
   saveManager.save()
 }
@@ -650,6 +724,13 @@ function start() {
   gear.setClassManager(classes)
   attack.setEnemy(enemy)
   saveManager.load()
+  setMusicZone(zone())
+  g.on('waveChanged', () => setMusicZone(zone()))
+  const saved = run.order
+  if (!run.auto && run.lesson >= 2 && saved && typeof saved.id === 'string' && canOrder(saved.id, saved.armor)) {
+    recipe = saved.id
+    orderArmor = saved.armor || 'any'
+  }
   setMuted(run.muted)
   window.addEventListener('audio-ready', () => {
     wallet()
@@ -660,12 +741,29 @@ function start() {
   quests.init()
   hero.recalculateMaxHp()
   camp = saveManager.offline()
+  enemy.on('recovered', scene.recover)
+  enemy.on('attack', (interval, move) => {
+    scene.enemyStrike(interval, move)
+    if (move) refresh()
+  })
+  attack.on('attack', () => {
+    const weapon = gear.getSlot('leftHand')?.unique
+    scene.strike(weapon, weapon === 'maul' ? attack._maulChain === 0 : attack._daggerChain === 0, attack._interval)
+  })
+  connectSkills(scene, classes, attack, enemy)
+  classes.on('evade', (kind) => scene.hit('hero', kind === 'dodge' ? 'Dodge' : 'Block', kind))
+  g.on('legacy', ({ id }) => scene.hit('hero', recipes[id].name, 'imprint'))
+  g.on('huntResult', (won, done) => {
+    if (won) sound('win')
+    toast(done ? 'Hunt complete. Choose a rune in Rekindle.' :
+      won ? 'Hunt won. One more for a rune.' : 'Hunt missed. ' + rekindle.hunt.challenge)
+  })
   g.on('combatHit', ({ side, amount, kind }) => {
     scene.hit(side, amount, kind)
-    if (kind !== 'reflect' && kind !== 'burn') sound('hit')
+    if (!['reflect', 'burn', 'spirit'].includes(kind)) sound('hit')
   })
   g.on('enemyKilled', (_, gain) => {
-    scene.defeat?.()
+    scene.depart()
     if (!gain) return
     const el = $('loot')
     el.innerHTML = '+' + gain + icon('scrap', 22)
@@ -673,14 +771,22 @@ function start() {
     void el.offsetHeight
     el.classList.add('up')
   })
-  g.on('bossFailed', (wave) => {
-    toast('Defeated. Farming wave ' + (wave - 1) + '.')
+  g.on('bossFailed', (wave, move) => {
+    scene.depart(true)
+    toast((move ? move.label + ' defeated you.' : 'Defeated.') + ' Farming wave ' + (wave - 1) + '.')
   })
-  g.on('bossDefeated', (wave, amount) => {
+  g.on('bossDefeated', (wave, amount, fragment) => {
+    if (fragment) run.lastPage = fragment.id
     const first = !run.trophies.includes(wave)
     if (first) run.trophies.push(wave)
-    if (wave >= 140) run.finished = true
-    const receipt = (run.receipt = { wave, amount, name: enemy.name, first })
+    // Faster return journeys should leave the workbench available.
+    if (!first && !fragment && wave !== LAST_WAVE) {
+      scene.win()
+      return
+    }
+    if (wave === LAST_WAVE) run.finished = true
+    const routeReward = wave === LAST_WAVE ? rekindle.bloodReward : 0
+    const receipt = (run.receipt = { wave, amount, name: enemy.name, first, fragment, routeReward })
     celebrating = true
     scene.win()
     sound('win')
@@ -690,16 +796,12 @@ function start() {
         celebrating = false
         render()
         if (!modal)
-          $('announcements').textContent =
-            receipt.name + ' defeated. Gained ' + receipt.amount + ' essence.'
+          $('announcements').textContent = receipt.name + ' defeated. Gained ' + receipt.amount + ' essence.' +
+            (routeReward ? ' Blood Road cleared. +' + routeReward + ' embers.' : '') +
+            (fragment ? ' ' + recipes[fragment.id].name + ' ' + fragmentLabel(fragment) : '')
       },
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : 610
     )
-  })
-  g.on('chestKilled', (wave) => chestEncounter(wave))
-  g.on('chestItem', (item) => {
-    run.pending = selection = item
-    open('compare')
   })
   classes.on('classChanged', () => {
     gear.recalculateBonuses()
@@ -743,7 +845,7 @@ function start() {
     act(button.dataset.do)
   })
   dialog.addEventListener('keydown', (e) => {
-    if (modal !== 'stash' || e.altKey || e.metaKey || e.ctrlKey) return
+    if (modal !== 'stash' || stash.grid || e.altKey || e.metaKey || e.ctrlKey) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       pageReview(cursor + (e.key === 'ArrowLeft' ? -1 : 1))
@@ -765,7 +867,7 @@ function start() {
     const item = forgeRandom()
     if (!shouldDiscard(item)) box.add(item)
     g.fireItemForged()
-    scene.forge()
+    scene.forge(item, { auto: true })
   }, 2000)
   setInterval(() => {
     if (!classes.selectedClass || enemy.hp <= 0) return
@@ -774,11 +876,11 @@ function start() {
     abilities()
   }, 180)
 }
-const scene = initScene($('world'))
+const scene = initScene($('world'), $('night'), () => sound('forge'))
 start()
 
 function entry(id, title, desc, action = '') {
-  return `<div class="entry">${icon(id, 33)}<div><b>${title}</b>${desc ? note(desc) : ''}</div>${action}</div>`
+  return `<div class="entry">${Object.hasOwn(CLASS_DEFS, id) ? knightPortrait(id) : enemyBust(id) || icon(id, 33)}<div><b>${title}</b>${desc ? note(desc) : ''}</div>${action}</div>`
 }
 let collected = ''
 function questView() {
@@ -814,16 +916,12 @@ function questView() {
   )
 }
 function rewardName(id, n) {
-  return id === 'statPoint'
-    ? 'stat point' + (n === 1 ? '' : 's')
-    : id === 'tokens' && n === 1
-      ? 'token'
-      : id
+  return id === 'statPoint' ? 'stat point' + (n === 1 ? '' : 's') : id === 'tokens' && n === 1 ? 'token' : id
 }
 function upgradeView() {
   const level = g.forgeLevel
   const odds = (n) => {
-    const weights = forgeTierWeights(n)
+    const weights = forgeTierWeights(n + rekindle.forgeBonus)
     const sum = weights.reduce((a, b) => a + b, 0)
     return weights.map((w) => (100 * w) / sum)
   }
@@ -844,10 +942,12 @@ function upgradeView() {
     <div class="rates" aria-label="Gear tier chances">${bars}</div>` +
     (locked.length
       ? '<div class="unlocks">Unlocks ' +
-        locked.map((t) => tag(t, t) + ' at ' + BALANCE.FORGE_TIER_WEIGHTS[t].min).join(' &nbsp; ') +
+        locked
+          .map((t) => tag(t, t) + ' at ' + (BALANCE.FORGE_TIER_WEIGHTS[t].min - rekindle.forgeBonus))
+          .join(' &nbsp; ') +
         '</div>'
       : '') +
-    (level === 9 ? '<div class="unlocks">Enchanting and chests at 10</div>' : '') +
+    (level === 9 ? '<div class="unlocks">Enchanting at 10</div>' : '') +
     btn(
       'levelup',
       'Upgrade ' + price(g.forgeUpgradeCost, 'essence'),
@@ -864,37 +964,29 @@ function mapView() {
     selected: locationChoice,
     game: g,
     run,
-    blocked: enemy.isBoss || enemy.isChest,
+    blocked: enemy.isBoss,
   })
 }
+function showBook(id, armor = 'any') {
+  if (run.lesson < 2) return
+  draft = id
+  draftArmor = ARMOR_SLOTS.includes(id) ? armor : 'any'
+  open('patterns')
+}
+
 function patternsView() {
-  const options = {
-    random: { name: 'Random gear', description: 'Any slot at the current forge level.' },
-    ...recipes,
-  }
-  const spec = options[draft],
-    cost = draft === 'random' ? 1 : 5
-  const rack = Object.entries(options)
-    .map(([id, r]) =>
-      btn('preview:' + id, icon(id, 46) + '<span>' + r.name + '</span>', draft === id ? 'selected' : '')
-    )
-    .join('')
-  return (
-    '<div class="shelf">' +
-    rack +
-    '</div><div class="smith-preview"><div class="on-anvil">' +
-    (draft !== 'random' ? icon(draft, 59) : '') +
-    icon('anvil', 80) +
-    '</div><div><h3>' +
-    spec.name +
-    '</h3>' +
-    note(spec.description) +
-    '</div></div>' +
-    (g.scraps >= cost
-      ? btn('make:' + draft, 'Forge now ' + price(cost), 'primary wide')
-      : btn('pattern:' + draft, 'Select ' + price(cost), 'sub wide')) +
-    (run.auto ? note('Pauses auto forge.') : '')
-  )
+  const entries = Object.keys(BLUEPRINTS).map(id => {
+    const page = blueprints.get(id)
+    const wave = page.nextWave
+    return {
+      id, wave, pieces: page.pieces, total: page.total, unlocked: page.known, biome: areas[page.zone],
+      boss: wave ? BOSS_NAMES[(wave / 5 - 1) % BOSS_NAMES.length] : '',
+      mastery: page.level, next: page.nextLevel, casts: page.crafts, bonus: page.bonus,
+    }
+  })
+  return blueprintBook({
+    draft, armor: draftArmor, entries, auto: run.auto, cost: recipeCost(draft, draftArmor),
+  })
 }
 
 function mixer() {
@@ -919,22 +1011,8 @@ function mixer() {
 }
 function options() {
   return (
-    (g.forgeLevel >= 10
-      ? entry(
-          'stash',
-          'Auto-open chests',
-          g.lockpicks + ' lockpicks',
-          btn(
-            'toggle:autoOpen',
-            run.autoOpen ? 'On' : 'Off',
-            'buy' + (run.autoOpen ? ' enabled' : ''),
-            false,
-            'Auto-open chests'
-          )
-        )
-      : '') +
     '<h4>Discard on auto forge</h4>' +
-    note('Keeps new sets, enchants and unique gear.') +
+    note('Keeps new sets, runes, enchants and unique gear.') +
     '<div class="actions">' +
     [
       ['discardWorse', 'Weaker'],
@@ -948,22 +1026,67 @@ function options() {
     '</div>'
   )
 }
+function rematchHint() {
+  const move = createBossMechanics(g.wave, rekindle.hunting(g.wave), rekindle.route === 'blood').preview
+  return note(move.hint) + (move.blood ? note('<strong class="road-risk">' + move.blood.name + '</strong> ' + move.blood.hint) : '')
+}
+function blockedReset() {
+  return enemy.isBoss || Boolean(run.pending)
+}
+
 function sheetContents() {
   switch (modal) {
+    case 'bestiary':
+      return ['Bestiary', bestiaryView()]
+    case 'hearth':
+      return ['Rekindle', hearthView(blockedReset())]
+    case 'confirmFire':
+      return ['New journey', confirmFire(blockedReset())]
+    case 'respec':
+      return [
+        'Reset attributes',
+        '<div class="reset-copy"><h3>Refund ' +
+          level.spentPoints +
+          ' points?</h3><p>Attack ' +
+          level.stats.power +
+          ' / Health ' +
+          level.stats.vitality +
+          ' / Speed ' +
+          level.stats.quickness +
+          '</p>' +
+          note('Redistribute your points for free. Skills and talents stay learned.') +
+          btn('refund', 'Reset attributes', 'primary wide', !level.spentPoints) +
+          '</div>',
+      ]
     case 'stats':
       return ['Hero stats', statsView()]
     case 'settings':
       return [
         'Settings',
         mixer() +
-          '<p class="credits"><a href="credits.html" target="_blank" rel="noopener noreferrer">Credits</a></p>',
+          '<div class="credits row"><a href="credits.html" target="_blank" rel="noopener noreferrer">Credits</a>' +
+          btn('confirmReset', 'Reset all progress', 'sub reset-entry') +
+          '</div>',
+      ]
+    case 'confirmReset':
+      return [
+        'Reset all progress?',
+        '<div class="erase-copy"><div id="eraseWarning"><strong>This cannot be undone.</strong>' +
+          '<p>Start at wave 1. You’ll lose all gear, skills, currencies, trophies and permanent upgrades in this browser.</p></div>' +
+          '<div class="actions">' +
+          btn('eraseProgress', 'Erase progress', 'erase') +
+          btn('back', 'Cancel', 'sub') +
+          '</div></div>',
       ]
     case 'automation':
-      return [g.forgeLevel >= 10 ? 'Loot & chests' : 'Loot filters', options()]
+      return ['Loot filters', options()]
     case 'upgrade':
       return ['Forge', upgradeView()]
     case 'map':
-      return ['Journey', mapView() + questView()]
+      return [
+        (currentRoad() || 'Journey') + ' <small class="road-goal">' + (g.roadCleared ? 'Road complete' : 'Wave ' + g.wave + ' / ' + LAST_WAVE) + '</small>',
+        mapView() + questView(),
+      ]
     case 'camp':
       return [
         'Welcome back',
@@ -974,31 +1097,38 @@ function sheetContents() {
       return [
         enemy.name,
         entry(
-          enemy.isBoss ? 'crown' : 'skull',
+          enemy.name,
           enemy.hp + ' / ' + enemy.maxHp + ' HP',
-          enemy.attack + ' attack<br>' + (enemy.attackInterval / 1000).toFixed(2) + 's between attacks'
+          enemy.attack + (enemy.isBoss ? ' base attack' : ' attack') + '<br>' + (enemy.attackInterval / 1000).toFixed(2) + 's between attacks'
         ) +
           (enemy.affix ? note(enemy.affix.label + '<br>' + enemy.affix.desc) : '') +
-          (!enemy.isBoss
+          bossDetails(enemy) +
+          (enemy.isBoss && hero.lifesteal > 0
+            ? note('Lifesteal restores up to ' + Math.ceil(Math.ceil(hero.maxHp * BALANCE.BOSS_LEECH_LIMIT) * hero.healingMultiplier) + ' HP per hit.')
+            : '') +
+          (!enemy.isBoss && !g.atSummit
             ? note(
-                'Next up is ' + enemy.bossName + ' with ' + bossStats(Math.ceil(g.wave / 5) * 5).hp + ' HP'
+                'Next up is ' + enemy.bossName + ' with ' + enemy.gateStats(Math.ceil(g.wave / 5) * 5).hp + ' HP'
               )
-            : ''),
+            : '') +
+          (g.farmMode.active ? rematchHint() : ''),
       ]
     case 'patterns':
-      return ['Forge recipes', patternsView()]
+      return ['Blueprints', patternsView()]
     case 'stash':
       return [
         'Stash',
         review.length
-          ? compareView(selection, true) +
-            '<div class="review-note" role="status">' +
-            escape(reviewNote) +
-            '</div>'
+          ? stash.view(review, cursor, selection)
           : '<div class="empty-stash">' + icon('stash', 54) + note('Empty') + '</div>',
       ]
     case 'compare':
       return ['Compare gear', compareView(selection, !run.pending)]
+    case 'reserved': {
+      const linked = presets.using(selection)
+      const title = (linked.length > 1 ? 'Presets ' : 'Preset ') + linked.join(', ')
+      return [title, compareView(selection, true, 'pair', { active: presets.active })]
+    }
     case 'slot':
       return [slots[selection], slotView(selection)]
     case 'perks':
@@ -1027,50 +1157,131 @@ function sheetContents() {
       )
       return [
         'Choose a class',
-        note('Match helm, armor, boots and mantle to unlock a class.') +
+        note('Wear two matching pieces to unlock a class.') +
           options
             .map(([id, def]) => {
               const type = CLASS_ARMOR_TYPE[id]
               const n = gear.countArmorType(type)
               return entry(
                 id,
-                def.name + '<small class="set-count">' + n + '/4 ' + type + '</small>',
-                def.passive,
-                n === 4 ? btn('class:' + id, 'Select', 'primary') : ''
+                def.name + '<small class="set-count">' + type + ' armor ' + n + '/4</small>',
+                passiveIcon(id, 18) + def.passive,
+                classes.selectedClass === id
+                  ? '<span class="current-class">Active</span>'
+                  : gear.canUseClass(id)
+                    ? btn('class:' + id, 'Select', 'primary')
+                    : ''
               )
             })
             .join('') +
-          (classAvailable() ? '' : btn('findGear', 'View gear', 'sub wide')),
+          (options.some(([id]) => gear.canUseClass(id)) ? '' : btn('findGear', 'View gear', 'sub wide')),
       ]
     }
     case 'tree':
       return ['Talents', treeView(false)]
     case 'skills':
       return [CLASS_DEFS[classes.selectedClass].name + ' skills', treeView(true)]
-    case 'lock':
-      return ['Treasure chest', lockView()]
     default:
       return ['Emberbound', '']
   }
 }
 function renderDialog() {
   dialog.dataset.screen = modal
+  if (modal === 'confirmReset') dialog.setAttribute('aria-describedby', 'eraseWarning')
+  else dialog.removeAttribute('aria-describedby')
   const [heading, contents] = sheetContents()
   html(
     'sheetBar',
-    (stack.length ? btn('back', '‹', 'tool', false, 'Back') : '') +
+    (stack.length && modal !== 'confirmReset' ? btn('back', '‹', 'tool', false, 'Back') : '') +
       '<h2 id="sheetTitle">' +
       heading +
       '</h2>' +
+      (modal === 'skills' &&
+      Object.keys(CLASS_DEFS).some((id) => id !== classes.selectedClass && gear.canUseClass(id))
+        ? btn('classes', 'Switch class', 'sub switch-class')
+        : '') +
       (modal === 'stash' ? reviewControls() : '') +
       (['upgrade', 'perks'].includes(modal) ? price(g.essence, 'essence') : '') +
       btn('close', '×', 'tool', false, 'Close')
   )
+  const trophyList = $('content').querySelector('.trophy-line details[open]')?.dataset.zone
+  const indexOffset = modal === 'bestiary' && $('content').querySelector('.guide-index')?.scrollTop
   html('content', contents)
+  if (modal === 'bestiary') {
+    if (indexOffset) $('content').querySelector('.guide-index').scrollTop = indexOffset
+    drawSpecimen($('content'))
+  }
+  if (modal === 'compare') drawFitting($('content'), selection)
+  if (trophyList) {
+    const list = $('content').querySelector('.trophy-line details')
+    if (list?.dataset.zone === trophyList) list.open = true
+  }
 }
 
 function moreActions(name, key) {
   switch (name) {
+    case 'foe':
+      if (modal === 'bestiary') {
+        selectFoe(Number(key))
+        $('content').querySelector('.folio').scrollTop = 0
+      }
+      break
+    case 'demonstrate':
+      if (modal === 'bestiary') drawSpecimen($('content'), Number(key))
+      break
+    case 'refund': {
+      const n = level.respec()
+      hero.recalculateMaxHp()
+      close()
+      toast(n + (n === 1 ? ' point returned.' : ' points returned.'))
+      break
+    }
+    case 'plan':
+      if (modal === 'confirmFire') {
+        if (key === 'routes' || key === 'prepare') showPlanPage(key)
+        else pickDraft(key)
+      } else if (modal === 'hearth' && (key === 'leave' || key === 'stay')) {
+        pickDraft(key)
+        renderDialog()
+        dialog.querySelector(key === 'leave' ? '[data-do="plan:stay"]' : '[data-do="plan:leave"]')?.focus({ preventScroll: true })
+      }
+      break
+    case 'leaveRoute':
+      if (modal === 'hearth' && !blockedReset() && rekindle.leaveRoute()) {
+        resetLeave()
+        enemy.refreshAttack()
+        close()
+        $('announcements').textContent = 'Standard road. Wave ' + g.wave
+      }
+      break
+    case 'temper':
+      if (modal === 'hearth' && rekindle.temper(key)) scene.forge()
+      break
+    case 'rune':
+      if (modal === 'hearth' && rekindle.chooseRune(key)) sound('heal')
+      break
+    case 'coal':
+      if (rekindle.buy(key)) {
+        hero.recalculateMaxHp()
+        scene.forge()
+      }
+      break
+    case 'ignite': {
+      if (modal !== 'confirmFire' || blockedReset()) break
+      const plan = getDraft()
+      const amount = rekindle.start(run, plan)
+      if (!amount) break
+      if (plan.preset !== null) selectSet(CLASS_ARMOR_TYPE[classes.selectedClass] ?? null)
+      classes.resetRun()
+      hero.recalculateMaxHp()
+      enemy.start()
+      attack.start()
+      scene.forge(null, { silent: true })
+      sound('win')
+      close()
+      $('announcements').textContent = 'Journey ' + (rekindle.count + 1) + ' started. +' + amount + (amount === 1 ? ' ember' : ' embers')
+      break
+    }
     case 'back':
       back()
       break
@@ -1080,14 +1291,44 @@ function moreActions(name, key) {
     case 'region':
       locationChoice = Number(key)
       break
-    case 'preview':
-      draft = key
+    case 'random':
+      if (run.lesson < 2 || recipe === 'random') break
+      recipe = 'random'
+      orderArmor = 'any'
+      run.order = null
       break
-    case 'make':
+    case 'patterns':
+      showBook(recipe !== 'random' ? recipe : blueprints.get(run.lastPage)?.id || 'emberblade', orderArmor)
+      break
+    case 'scroll':
+      if (blueprints.get(key)) showBook(key)
+      break
+    case 'order':
+      if (Object.hasOwn(slots, key)) showBook(key, requestedSet)
+      break
+    case 'bookMode':
+      if (modal !== 'patterns' || !['gear', 'relic'].includes(key)) break
+      draft = key === 'gear' ? 'helmet' : 'emberblade'
+      draftArmor = 'any'
+      break
+    case 'preview':
+      if (modal !== 'patterns' || key === 'random' || !Number.isFinite(recipeCost(key))) break
+      draft = key
+      if (!ARMOR_SLOTS.includes(key)) draftArmor = 'any'
+      break
+    case 'binding':
+      if (modal === 'patterns' && ARMOR_SLOTS.includes(draft) && Number.isFinite(recipeCost(draft, key))) draftArmor = key
+      break
+    case 'pattern':
+      if (modal !== 'patterns' || draft !== key || !canOrder(key, draftArmor)) break
       run.auto = false
       recipe = key
+      orderArmor = draftArmor
+      run.order = { id: recipe, armor: orderArmor }
+      run.receipt = null
+      tab = 'forge'
       close()
-      craft()
+      $('work').scrollTop = 0
       break
     case 'hero':
       tab = 'hero'
@@ -1100,16 +1341,26 @@ function moreActions(name, key) {
       const type = viewedSet()
       if (
         gear.getSlot(key)?.armorType !== type &&
-        box.getAll().some((i) => i.type === key && i.armorType === type)
+        presets.spares().some((i) => i.type === key && i.armorType === type)
       ) {
         startReview(key, type)
       } else {
+        requestedSet = type
         lastSlot = selection = key
         open('slot')
       }
       break
     }
+    case 'reserve': {
+      const piece = reservedPiece(key)
+      if (piece && !modal) {
+        selection = piece
+        open('reserved')
+      }
+      break
+    }
     case 'slot':
+      requestedSet = 'any'
       lastSlot = selection = key
       open('slot')
       break
@@ -1118,6 +1369,8 @@ function moreActions(name, key) {
         run.auto = !run.auto
         if (run.auto) {
           recipe = 'random'
+          orderArmor = 'any'
+          run.order = null
           toast('Auto forge sends gear to Stash')
         }
       }
@@ -1130,17 +1383,12 @@ function moreActions(name, key) {
       if (g.purchaseForgeUpgrade()) {
         run.receipt = null
         scene.forge()
-        sound('forge')
       }
       break
     case 'levelup':
       if (g.purchaseForgeUpgrade()) {
         scene.forge()
-        sound('forge')
       }
-      break
-    case 'toggle':
-      if (key === 'autoOpen' && g.forgeLevel >= 10) run.autoOpen = !run.autoOpen
       break
     case 'filter':
       filter[key] = !filter[key]
@@ -1149,19 +1397,15 @@ function moreActions(name, key) {
       if (filter.discardTiers.has(key)) filter.discardTiers.delete(key)
       else filter.discardTiers.add(key)
       break
-    case 'pattern':
-      recipe = key
-      tab = 'forge'
-      close()
-      $('work').scrollTop = 0
-      if (run.auto) {
-        run.auto = false
-        toast('Auto forge paused for your order.')
-      }
-      break
     case 'stash':
       startReview()
       break
+    case 'bag': {
+      if (modal !== 'stash') break
+      const i = stash.act(key, review, cursor)
+      if (i != null) pageReview(i)
+      break
+    }
     case 'alternatives':
       startReview(lastSlot)
       break
@@ -1170,50 +1414,53 @@ function moreActions(name, key) {
       break
     case 'equip': {
       const reviewing = modal === 'stash'
-      if (reviewing && !box.remove(selection)) break
+      if ((reviewing || modal === 'reserved') && !box.remove(selection)) break
       const item = selection
       const previous = gear.getSlot(item.type)
       run.pending = null
       equip(item)
-      const completed = item.armorType && gear.isSetComplete(item.armorType) && !classes.selectedClass
-      const message = completed
-        ? 'Set complete. Choose a class in Hero.'
-        : item.name + ' equipped' + (previous ? ', ' + previous.name + ' stashed' : '')
-      if (reviewing) finishReview(message)
-      else {
-        back()
-        toast(message)
-      }
+      if (modal === 'reserved' && presets.active !== null) presetAction('open')
+      const completed = item.armorType && previous?.armorType !== item.armorType && gear.countArmorType(item.armorType) === 2 && !classes.selectedClass
+      if (reviewing) finishReview()
+      else back()
+      if (completed) toast('Class unlocked. Choose in Skills.')
       break
     }
     case 'keep':
       back()
       break
     case 'drop':
+      if (modal === 'reserved' || selection.favorite || (modal === 'stash' && presets.using(selection).length)) break
       if (modal === 'stash') {
-        if (box.remove(selection)) finishReview(selection.name + ' discarded')
+        if (box.remove(selection)) finishReview()
       } else {
         run.pending = null
         back()
       }
       break
     case 'reroll':
+      if (modal === 'reserved' || selection.favorite || (modal === 'stash' && presets.using(selection).length)) break
       if (!selection.unique && g.scraps >= 2 && (modal !== 'stash' || box.remove(selection))) {
         spend(2)
-        const item = generate(selection.type, selection.tier)
+        const item = inscribe(generate(selection.type, selection.tier))
         if (modal === 'stash') {
           box.keep(item)
           const stored = box.get({ ...item, kept: true })
+          if (presets.using(stored).length) {
+            finishReview()
+            scene.forge(item)
+            g.fireItemForged()
+            break
+          }
           const existing = review.indexOf(stored)
           if (existing !== -1) {
             review.splice(existing, 1)
             if (existing < cursor) cursor--
           }
           review[cursor] = stored
-          pageReview(cursor, 'Reforged for 2 scrap')
+          pageReview(cursor)
         } else run.pending = selection = item
-        scene.forge()
-        sound('forge')
+        scene.forge(item)
         g.fireItemForged()
       }
       break
@@ -1221,9 +1468,12 @@ function moreActions(name, key) {
       const item = gear.getSlot(selection)
       if (item && g.forgeLevel >= 10 && spend(ENCHANT_COST)) {
         const effect = Object.keys(ENCHANTMENTS)[Math.floor(Math.random() * 3)]
-        gear.equip(applyEnchantment(item, effect))
+        const enchanted = applyEnchantment(item, effect)
+        presets.enchanted(item, enchanted)
+        gear.equip(enchanted)
+        presets.syncActive()
         g.fireEquipChanged()
-        sound('forge')
+        scene.forge(item)
       }
       break
     }
@@ -1263,12 +1513,15 @@ function moreActions(name, key) {
       break
     case 'findGear':
       close()
+      presetAction('gear')
       tab = 'gear'
       $('work').scrollTop = 0
       break
     case 'class':
       classes.selectClass(key)
       if (classes.selectedClass === key) {
+        presets.syncActive()
+        if (stack.at(-1)?.modal === 'skills') stack.pop()
         modal = 'skills'
         opener = 'skills'
         $('content').scrollTop = 0
@@ -1278,70 +1531,16 @@ function moreActions(name, key) {
     case 'skill':
       skills.buy(key)
       break
-    case 'turn': {
-      const result = lock.turn()
-      if (result === 'broke') {
-        lock.unlock()
-        sound('hit')
-      } else if (result === 'success') {
-        close()
-        lock.resolve()
-        sound('win')
-      } else if (result === 'exhausted') {
-        close()
-        lock.exhaust()
-        toast('Out of picks. The chest yielded scrap.')
-      }
-      break
-    }
-    case 'salvage':
-      close()
-      lock.exhaust()
-      break
     default:
       open(name)
   }
 }
 
-function chestEncounter(wave) {
-  if (run.autoOpen) {
-    const item = lock.autoOpen(wave)
-    toast(item ? item.name + ' in stash' : 'Chest salvaged for scrap')
-  } else {
-    if (modal === 'compare') close()
-    lock.start(wave)
-    if (!lock.picksLeft) {
-      lock.exhaust()
-      return
-    }
-    open('lock')
-  }
-}
-function lockView() {
-  const degrees = Math.round((lock.pickAngle * 180) / Math.PI)
-  return (
-    '<div class="dial"><i style="transform:rotate(' +
-    degrees +
-    'deg)"></i></div><label>Pick angle<input id="angle" type="range" min="-180" max="180" step="2" value="' +
-    degrees +
-    '"></label><p id="hint">' +
-    lock.hint +
-    '</p>' +
-    note('Slide until you feel the lock give. ' + lock.picksLeft + ' picks left.') +
-    btn('turn', 'Turn lock', 'primary wide') +
-    btn('salvage', 'Salvage for scrap', 'sub wide')
-  )
-}
 dialog.addEventListener('input', (e) => {
   const channel = e.target.dataset.volume
   if (channel) {
     if (!run.muted) resumeAudio()
     setVolume(channel, Number(e.target.value))
     e.target.nextElementSibling.value = e.target.value + '%'
-    return
   }
-  if (e.target.id !== 'angle') return
-  lock.setPickAngle((Number(e.target.value) * Math.PI) / 180)
-  dialog.querySelector('.dial i').style.transform = 'rotate(' + e.target.value + 'deg)'
-  $('hint').textContent = lock.hint
 })

@@ -9,6 +9,8 @@ function keyFor(item) {
     item.armorType,
     item.unique,
     item.enchantment?.id,
+    item.affix?.id,
+    item.affix?.value,
     item.kept ? [item.tier, item.value, item.name].join('/') : 'auto',
   ].join(':')
 }
@@ -28,7 +30,14 @@ class ItemBox extends EventEmitter {
   add(item) {
     const key = keyFor(item)
     const previous = this._slots.get(key)
-    if (previous && previous.value >= item.value) return false
+    if (previous && previous.value >= item.value) {
+      if (item.favorite && !previous.favorite) {
+        previous.favorite = true
+        this.emit('changed')
+      }
+      return false
+    }
+    if (previous?.favorite) this.keep(previous)
     this._slots.set(key, item)
     this.emit('changed')
     return true

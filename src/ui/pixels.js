@@ -1,3 +1,5 @@
+import { appearance, itemIcon } from './armory.js'
+
 // Hand-drawn sprites, shared between the bench, HUD and inventory.
 const palette = {
   k: '#090e19',
@@ -41,49 +43,14 @@ const art = {
     '....kikkkkkik...',
     '.....kkkkkk.....',
   ].join('/'),
-  scrap:
-    '.........kkk/......kkkwwk/....kkwwiisk/...kwiiissbk/..kiiissbbk./..ksbbkkwwkk/.kkkkkwwiisk/kiwwiiiissbk/kiiisssbbkk./kssbbbkkk.../.kkkkk......',
-  essence:
-    '.....kk...../....kwwk..../...kwffvk.../..kwffvcck../.kwffvvccuk./kffffvcccuuk/kffvvvccuuuk/.kvvvccuuuk./..kcccuuuk../...kcuuuk.../....kuuk..../.....kk.....',
-  tokens:
-    '...kkkkkk.../..kyyyyyok../.kyhhhyyyok./kyhyooyyyook/kyhoyyyoyook/kyhoyooyyook/kyyoyyoyyork/kyyyoooyyork/.koyyyyyork./..koooorrk../...kkkkkk...',
   forge:
     '....kkk...../...kwwik..../..kwiiisk.../.kwiissssk../.kiissbissk./..kssbbkisk./..kakkk.kkk./.kak......../ktk........./kk..........',
-  gear: '...kkkkkk.../..kwwiiisk../.kwiwiiissk./kwiwwiissssk/kwiiiissssbk/ksssssssbbbk/.kkwiikkkkk./.kiwikikisk./.ksiikikisbk/..ksikiksbk./...kbkikbk../....kkkkk...',
   hero: '....kkkk..../..kkatttkk../.katnnnnntk./.ktahhhaatk./.knhkhhkhak./.knhaaaaank./..kntaaank../...kttttk.../.kkkrddrkkk./kiiskrrksiik/kssbkrrkbsbk/kbbkddddkbkk',
   quests:
     '..kkkkkkkkk./.khhhhhhyyak/khyyaaaaayak/khyyhhyyaakk/khyaaaayak../khyyyyyyak../khyaaayyak../khyyyyyyak../khyaaaaayk../khyyyyyyak../.kaaaaaaak../..kkkkkkkk..',
-  stash:
-    '..kkkkkkkk../.kayyyaaaak./kaatttttttnk/kyatttttttak/kykkkkkkkkak/ksssskkysssk/kaatkyyktank/ktntkyyktnnk/ktnttkkttnnk/ksssbssbsssk/.kkkkkkkkkk.',
   map: '.........kk./.kk..kk.khk./.khkkhhkhak./.khyyhhahak./.khlghhyyrk./.khygllrrak./.khyyrrahak./.khyrlylyk../.khrllhlkk../.kykkhyk..../.kk..kk.....',
-  crown:
-    '.....kk...../....khyk..../kk..kyok..kk/khykyyoykkyk/kyyyyyyyyyok/.kyooyyyoork/.koyyyryyork/.kyhyooryyok/.kyoooooook./.kkkkkkkkkk.',
-  helmet:
-    '...kkkkkk.../..kwwwwisk../.kwiiwiissk./kwiiiiisssbk/kwiikkkkkkkk/kiikbbibibsk/kiikbkikiksb/ksikbkikiksb/.kskbkikiksb/..kkkkskbkk./......kkk...',
-  bodyArmor:
-    '..kkk..kkk../.kwiskksiwk./kwwiiwwiissk/kisssiiissbk/kbkiissiikbk/..kwissisk../..kiissisk../..kissssbk../..kttkytbk../..ksbbbbbk../..kkkkkkkk..',
-  boots:
-    '...kkkkkk.../...kyyyttk../...kattnnk../...kttntnk../...ktttnnk../..katttnnk../.katttnnnk../kayttnnnnk../ktttnnnnnk../kkkkkkkkkk..',
-  coat: '....kkkk..../...kryyrk.../...korrdk.../..korrrddk../..korrdrdk../..korrdrdk../.korrrdrddk./.korrrdrddk./korrrdrdddk./krddrdkkddk./kk..kk..kkk.',
-  bag: '...kkkkkk.../..kattnntk../.kattntnntk./.kkkkkkkkkk./.kyyyyyyyyk./..kattntnk../.kattttntnk./kaattttnnnnk/katttnnnnnnk/kttnnnnnnnnk/.kkkkkkkkkk.',
-  ring: '....kkkk..../...kwffvk.../..kkffvckk../.kykcvukkok./khyokkkkyyok/kyok....kyok/kyok....kyok/kyok....kyok/.kyok..kyok./..kyykkyok../...koooork../....kkkk....',
-  rightHand:
-    '.....kk...../...kkiikk.../.kkiwwiiikk./kiwwvffvvvik/kiwvffvvccsk/kiwvvvvccusk/kiivvcccubsk/.kivcccubsk./.kiiccubbsk./..kisiubsk../...kisbsk.../....kssk..../.....kk.....',
-  leftHand:
-    '...........kkkk/..........kwwik/.........kwwisk/........kwwisk./.......kwwisk../......kwwisk.../..kk.kwwisk..../..kykw iisk...../..koyyisk....../...koyyk......./..kakoyyk....../.ktk.kkok....../kyk....kk....../kk.............'.replace(
-      ' ',
-      ''
-    ),
-  emberblade:
-    '...................rrr/.................rroyy/................royhyo/...............royhhyo/..............royhhyo./.............royhhyo../............royhhyo.../...........royhhyo..../..........royhhyo...../....kk...royhhyo....../....kyk.royhhyo......./....kyykoyhhyo......../.....koykyhyo........./......kyyyyo........../.....ktkyryyk........./....kankkyoyyk......../...kank..kkyyyk......./..kank.....kkkk......./.kyyk................./.kok................../..k...................',
   anvil:
     '................../.......oooooo...../......oyhhhyo...../.kkkkkkkkkkkkkkkk./kwiiiiiiiiiiwwwisk/.kisisssssssssiisk/..ksssssssssbbbkk./...kkbbbbbbbk...../.....kkbssbk....../.....ksisssbk...../....kwiiissbbk..../...kkkkkkkkkkkk.../..kyattnttntttnk../..katttntttnttnk../..kttntnttnntnnk../..kkkkkkkkkkkkkk..',
-  hammer:
-    '.....kkkkkkk..../....kffwwiisk.../...kffffwiissk../..kvfffwiiissk./.kcvvcviisssbk./..kuuccssbbbkk./...kkukakkkk.../.....kak......../....kak........./...kak........../..kak.........../.kvk............/.kk.............',
-  daggers:
-    '.............k./............kwk/...........kwik/....k.....kwisk/...kwk...kwisk./..kwik..kwisk../.kwisk.kwisk.../.kisk.kwissk.../kyskkkyykkk..../.kyk.ktyyk...../ktk.kakkok...../kk.ktk..kk...../..kyk........../..kk...........',
-  thornmail:
-    '...kk....kk.../k.kwwkkkkwwk.k/kiksvvffvvskik/ksiwvffffvwisk/.kivvffvvvvik./..kvvcccvcck../..kivccvccsk../.kkiivvvvsskk./.kvsiccucssvk./..ktttyytttk../..kssbkkbssk../..kkkk..kkkk..',
   goblin:
     '....kkkk..../...klllgkk../k.khlllllgkk/krklgllggkrk/.klkkglkkgk./..klhlghggk./..klgggggk../..kgkkwhmk../...kgggmk.../....kkkk....',
   heart: '.kkk..kkk./khoorkrrrk/korrrrrrdk/krrrrrrrdk/.krrrrrdk./..krrrdk../...krdk.../....kk....',
@@ -91,15 +58,18 @@ const art = {
     '..kkkkkk../.kiwwwwik./kiwwwwwisk/kwikwwkisk/kikkwikkik/kiikiikisk/.ksikkisk./..kiiiik../..kikikk../..kkkkkk..',
 }
 const alias = {
+  gear: 'helmet',
   blade: 'leftHand',
   rogue: 'daggers',
   warrior: 'rightHand',
   deathknight: 'skull',
-  chest: 'stash',
 }
 const cache = new Map()
 export function icon(key, size = 24) {
-  key = alias[key] || key
+  if (typeof key === 'string' && Object.hasOwn(alias, key)) key = alias[key]
+  const glyph = appearance(key)
+  if (glyph) return itemIcon(glyph, size)
+  if (typeof key !== 'string' || (!Object.hasOwn(art, key) && key !== 'flame')) key = 'anvil'
   if (key === 'flame') return `<img src="assets/flame.svg" width="${size}" height="${size}" alt="">`
   if (!cache.has(key)) {
     const rows = (art[key] || art.anvil).split('/'),

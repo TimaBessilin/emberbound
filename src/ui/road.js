@@ -1,3 +1,5 @@
+import { LAST_WAVE } from '../core/balance.js'
+
 // A chain of floating islands, drawn on the same small grid as the item icons.
 const biomes = [
   ['#96c74c', '#506c35', '#bd773d'],
@@ -11,8 +13,7 @@ function island(i, current) {
     ink = '#080e20'
   let shapes = ''
   const box = (x, y, w, h, c) =>
-    (shapes +=
-      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>')
+    (shapes += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>')
   function pine(x, y, h) {
     box(x - 1, y - h, 2, h, ink)
     for (let j = 1; j <= 4; j++) {
@@ -161,9 +162,25 @@ export function roadView({ areas, gates, current, selected, game, run, blocked }
           ? 'Return to wave ' + to
           : 'Travel to wave ' + to
   const crowns = run.trophies.filter((n) => n >= gate && n < (gates[selected + 1] || Infinity))
+  const trophies =
+    crowns.length > 8
+      ? '<details data-zone="' +
+        selected +
+        '"><summary>' +
+        crowns.length +
+        ' trophies, latest at wave ' +
+        Math.max(...crowns) +
+        '</summary>' +
+        crowns.join(', ') +
+        '</details>'
+      : crowns.length
+        ? 'Trophies from waves ' + crowns.join(', ')
+        : selected === 4 && run.finished
+          ? 'The Abyss is yours'
+          : 'First crown at wave ' + Math.ceil(gate / 5) * 5
   const title = areas[selected]
   return `<div class="road">${track(positions, 'long', known)}${track(compact, 'short', known)}${buttons}</div>
- <div class="region-action"><div><h3>${title}</h3><p>Waves ${gate}${selected === 4 ? '+' : '–' + (gates[selected + 1] - 1)}</p></div><button data-do="travel:${to}" class="sub" ${selected > known || blocked || to === game.wave ? 'disabled' : ''}>${text}</button></div>
- <div class="trophy-line">${crowns.length ? 'Trophies from waves ' + crowns.join(', ') : selected === 4 && run.finished ? 'The Abyss is yours' : 'First crown at wave ' + Math.ceil(gate / 5) * 5}</div>
+ <div class="region-action"><div><h3>${title}</h3><p>Waves ${gate}–${selected === 4 ? LAST_WAVE : gates[selected + 1] - 1}</p></div><button data-do="travel:${to}" class="sub" ${selected > known || blocked || to === game.wave ? 'disabled' : ''}>${text}</button></div>
+ <div class="trophy-line">${trophies}</div>
  ${game.wave < game.maxWave && to !== game.maxWave ? '<button class="sub wide" data-do="travel:' + game.maxWave + '" ' + (blocked ? 'disabled' : '') + '>Return to wave ' + game.maxWave + '</button>' : ''}`
 }

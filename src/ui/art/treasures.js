@@ -1,0 +1,696 @@
+// Enamel, hammered steel and oiled hide. Light falls over the left shoulder.
+const inks = {
+  '#': '#100f20', k: '#211d36', d: '#33354f', m: '#4b5677', s: '#7387a8',
+  c: '#a5c1db', i: '#e0eff9', W: '#fffbe4',
+  b: '#57303d', t: '#8e4732', o: '#c16a34', g: '#f2983d', y: '#ffd571', Y: '#fff4ae',
+  u: '#31204d', v: '#502e73', p: '#7841ae', l: '#ad70f3', h: '#f0adff',
+  r: '#691e3d', a: '#ad2842', e: '#ef473b', f: '#ff8f63',
+  q: '#13314a', j: '#14516a', n: '#138795', x: '#38d9c3', z: '#a1ffdf',
+  D: '#19463e', G: '#238855', L: '#77d746', F: '#d3ff7a',
+}
+
+// Draw the inner faces by hand. Each row is centered, so terminal dots
+// reserve space for asymmetric silhouettes and glints. # is a recessed line.
+function stamp(pattern) {
+  const rows = pattern.trim().split(/\s+/)
+  const grid = new Array(24 * 24)
+  const top = Math.floor((24 - rows.length) / 2)
+  rows.forEach((row, i) => {
+    const start = Math.floor((24 - row.length) / 2) + (top + i) * 24
+    for (let j = 0; j < row.length; j++) {
+      if (row[j] !== '.') grid[start + j] = row[j]
+    }
+  })
+
+  // Bake a one-pixel keyline into each stamp, leaving the ring centers open.
+  const pixels = []
+  for (let i = 0; i < grid.length; i++) {
+    if (grid[i] || grid[i - 1] || grid[i + 1] || grid[i - 24] || grid[i + 24]) {
+      pixels.push([i % 24, Math.floor(i / 24), inks[grid[i] || '#']])
+    }
+  }
+  return pixels
+}
+
+const rightHand = {
+  D: [
+    // Ash staves split beneath the rim.
+    stamp(`
+      iiiiiccccc...cm
+      icssssssm#.#smm
+      mmkkdkkk###kkdd
+      syboggto#tootom
+      cgtoggbo##ootbm
+      cotoogto##ootbd
+      sobtbmccsm#ttbd
+      sotbciismmd#tbd
+      sotbssmmdkd#tbd
+      mobtbmdddkottbd
+      sototbkkboo#tbm
+      cotottbottbtbbd
+      mttotbbottbbbd
+      smtttbtbtbbdm
+      cmmbbtbbbmm
+      scsssmmdm
+      mmmdd
+    `),
+    stamp(`
+      ....c.....m.....
+      ..iiccm..ssm..s.
+      iciisssm#msmmsmm
+      csmdddsa#fmdmddd
+      smtoot#Yerbtotbm
+      mttogg#Ye#obttbm
+      sotottbe#ttootbd
+      motb###f##bbotbd
+      stt#.eaYf#ttbtbd
+      mttta#fWYe#otbbd
+      sttto#eYe#e#bbbd
+      mttbt#fa#tbb#bdm
+      msbt#e#ttbbb#dm
+      .cmt#f##bbbdmd
+      mssae#bbdmmm
+      .sm##bmmmd
+      .cd..mmd
+      .....md
+    `),
+  ],
+  C: [
+    // Round buckler and a rival duellist's hooked moon.
+    stamp(`
+      iiWWiic
+      cWiisysscmc
+      iismdddddmmcc
+      ismdddkkkkddmsc
+      csddmmssmmddkmc
+      isdmciWiicsmdkmsc
+      isdscWiccssmdkkms
+      ycdsiicsmmmmdkkgy
+      csdscsmmddmdkkkmm
+      smdmsmmddmdkkkdms
+      cmdkdmddmdkkkddms
+      smdkkdddkkkddms
+      smdkkkkkkkddmms
+      cmmddddddmmms
+      ccsssysssmm
+      smmmmmd
+    `),
+    stamp(`
+      .......yyYggo.....yg
+      .....yyYgottbbtt.ygo
+      ...yYgobkjnxxnjqygo.
+      ..Ygoqjxxzzzxxnygt..
+      .ygqjxzxnqjjnnnnjt..
+      .YtqxxjqgYyggtbqnjb.
+      .gtjnjkoiccsmdtqnjb.
+      .objnqgciWcsmddqqjb.
+      .gbjnqycicsmmdkqqjo.
+      .gbjnqocssmdmkkqjng.
+      .otjnjkmmdmdkkqjnxg.
+      .ttqnnjqkddkqjnxzno.
+      ..otqjnnjjjjnnxxnbt.
+      ..ogbqjnnxxxxnjqto..
+      ...ogoqqjnnjjqtgy...
+      ...gygttttbtgYyg....
+      ..gyg..oggggo.......
+      .yg.................
+    `),
+  ],
+  B: [
+    // Quartered heater and a pennon with a cut-away shoulder.
+    stamp(`
+      iiiWWiiccccccssssm
+      issmmmmmmmmmmmmmmd
+      cmfeeeeaaygiccccsd
+      smfeeeeaagocccscmd
+      cmeeeeaaagocssscmd
+      cmeeaaaargomssscmd
+      smeaaaarrgomsssmmd
+      smeaaaarrgomsssmmd
+      smyaaarrrgomssgymd
+      smiccccccygeeeeam
+      ssicccccgtaaaaamd
+      cmiccccgtaaaard
+      smcccsgtraaamd
+      cmsssgtrrrmd
+      smssoorrmd
+      mssoommd
+      msmmmd
+      smmd
+      md
+    `),
+    stamp(`
+      .Yy.............s..
+      .yYyi..........cs..
+      .ogiWiiWYYygccssm..
+      .tgmcijjygqjmsmggo.
+      .cgjnxxjgoqjnjqtyg.
+      .gyqxxxjgbqjnjqtgo.
+      .ogjnxxjgbqjnjqtto.
+      .ogjnqnYygynjjqto..
+      .tgjnjgYWhgtqjqto..
+      .cgqjngghlgtojqto..
+      .ogqjjnoggoqqqtgo..
+      ..ogqjjjgoqqqqot...
+      ..ogtqjjgoqqqto....
+      ...ogbqjgoqqto.....
+      ....ogbqybqto......
+      .....ggqgbto.......
+      ......oggoo........
+      .......ogg.........
+      ........og.........
+      ........o..........
+    `),
+  ],
+  A: [
+    stamp(`
+      iWWiiiiiccccs
+      iiccssggggsssms
+      icmmddyYYgodddcms
+      cmdbbbgyygobbbkms
+      cmdfeeyggtoarrkms
+      cmdfeegygooaarkms
+      cmyfeegygooaaryms
+      cmyfeedggtdaaryms
+      cmyyyggoYygoggyms
+      cmygggoYWYgggogms
+      cmogoodgygtoootms
+      cmdeaadggooraakms
+      cmdeaboygoorrakms
+      cmdaaboygoorrakms
+      cmdaaogyottorrkms
+      cmyabogoottorryms
+      cmdbtotbbttotbkms
+      imdddbbdddkkkdmms
+      ccccssssmmmmmmm
+      mmmmmmmmmmmdd
+    `),
+    stamp(`
+      s......i......s
+      ic....iic....sm
+      icc..iWisc..csm
+      ismscciscsscmsm
+      csjimciscsmjsmd
+      csjxjcissmjxjmd
+      smjnxiccsnxnjmd
+      smjjnxcsxnqnjmd
+      smjxjoYYgoqnjmd
+      cmjnjgzWxtqnjmd
+      smjqnoxxntqjjmd
+      smjqqnxzjqqjjmd
+      smjjqjxnjqjjnmd
+      mmjjnjxnjqjnnmd
+      smqjjjxnjqjjnmd
+      smmjjjxnqqjmsmd
+      mmmsjjnnqqmsmdd
+      msdmcqjjjmsdmdm
+      sm..mcsssm..mdm
+      m....mcsm....dm
+      ......ms.......
+      .......d.......
+    `),
+  ],
+  S: [
+    // Aegis bears Bastion's sun lozenge or a storm raven.
+    stamp(`
+      y........Yy........y
+      Yy......Yyyg......yg
+      gYYyyggyYYygggggyygo
+      ogyyYYytccmtoyyygggo
+      .ogggbciWWisdtgggot.
+      ...gtiiicccssdttg...
+      yy..yicmyygmdmsg..yg
+      yyygyiigYYyodmsgoygo
+      .ggoycgYfhfgodsgggt.
+      ..gtygYfWYeagotggt..
+      ...oyogfeeaaooogt...
+      g...ogogeeaoggbt...g
+      yyg.gcgogagogobg.ogg
+      .oggoysggygobmgoggo.
+      ..toggcsggtdmgooot..
+      ....ogcsgotdmgo.....
+      .....ogcgodmgo......
+      ......ogggogo.......
+      .......oggoo........
+      ........ogg.........
+      .........o..........
+    `),
+    stamp(`
+      ..........i..........
+      i........iWs........c
+      iic.....iiics.....ics
+      cWiicc.cWiicsm.ccicsm
+      sciWWiccciiicmcicsmmd
+      .msciizxjmdkjnxssmmd.
+      c..mssmzxnjjnxnsmm..m
+      icccmdmjnxzxnqdmmsmsm
+      .ciissmqpzWxvqdssmmd.
+      ..mccsmqlhWlpqdmmmd..
+      .....smjplhlvqdmd....
+      ..ccsmmnjplvqnmmdsm..
+      ...csdmxxjvjnxmmmd...
+      .....csmnxjxnjdm.....
+      ....icsmjnznqmdsm....
+      ...icm.imsxjdd.ms....
+      ...c...icmjdmd..s....
+      .......cmicmdm.......
+      .........cis.........
+      ..........m..........
+    `),
+  ],
+}
+
+
+const bag = {
+  D: [
+    stamp(`
+      ygotogtboog
+      ggoggottogot
+      otoggottttb
+      ttottbtttb
+      ..yyyygggo...
+      .tggtto#oyo..
+      .ggoggttb#ygo.
+      .yggoggttb#tgo.
+      ogyoogottt#bybt
+      oggooootttbybbt
+      ooooottottbogobt
+      oooottbottbtogbt
+      gooottbtttbbtbbt
+      otttttbttbbtbbb
+      ttttbbbbbttbb
+      bbbbbbbbb
+    `),
+    // A folded fox-hide purse on a loop.
+    stamp(`
+      ..gyyygg.........
+      .go....ot........
+      .gt....to........
+      .ot....go....g...
+      .gogggggo...yg...
+      .ogotoggooggyo...
+      .otggyygggggoott.
+      .ttggggogooottbt.
+      otgggooyogtoottbt
+      oggggooyootootttb
+      otgggtgYYgttttotb
+      otggtoYWWyobbbotb
+      otttogzyxgotbttbb
+      .otobogygtbttbtb.
+      ..ottbtottttbbb..
+      ...ottttttbbb....
+      ......bbbtb......
+    `),
+  ],
+  C: [
+    stamp(`
+      yggggott
+      yo......ob
+      yo........ob
+      yo..........ob
+      gyygggggggooooooo
+      yogggggggggoooooot
+      goooooooooooottttt
+      oooootgggototttttb
+      ogoootoootottttttb
+      oggottgYygtttttttb
+      otgtttYotyottbbbbb
+      otbbbbYgyyobbbbbtb
+      otttbboogotttbtbtb
+      oobttbtoottttbtbtb
+      ogtttbtoottttbtotb
+      totttbtotttttbtotb
+      bttttbbbbbbbbbbbb
+      bbbbbbbbbbbbbbbb
+    `),
+    stamp(`
+      ........tgyggggot....
+      .....ttygo....ot....
+      ...tgygo.......ot...
+      ..gyot........gyyo..
+      .gto....jxnxxjnytg..
+      .ytynnxxzzxnnnnxnjq.
+      .nyzznxnnnnnnjnxnjq.
+      .jnxnnnnjjjgynjnnjq.
+      .jnxxnnnjygogyynjjq.
+      .jxnxxjjoggYyggojjq.
+      .jxjxjjjgYWfeggoqqq.
+      .nnjjnjjogyeggtqqqq.
+      .nnjjqnnjtggoqqqjqk.
+      .jnnjqqjjttoqqnjjqk.
+      .jnnjjjqjgoqjnnjjqk.
+      .jqjnjjqqyojnjjqqk..
+      ..qnqjnjjqqqqkk.....
+      ...qqqqqkkk.........
+    `),
+  ],
+  B: [
+    // Trail pack with twin strap keepers and a rolled blanket.
+    stamp(`
+      ..nnxxzzxzzxxnnnjj..
+      .nxznjogtxnnytxnjj..
+      .xnjnnogtxnnotnnjj..
+      .njjjnogtjnnotjjqq..
+      ..jjjjootjjjotjqq...
+      ..ttttobbbbbotttt...
+      ..yggggggogggggoot..
+      .ggooyooggggoyoott..
+      .ggggottggggtotttb..
+      .tgogyygoootyygttb..
+      ggttoYogttttYogtbgoo
+      gottogggbbbbgggbbott
+      gtbtttttttttttttbtbt
+      otbgtgyygggggottbtbt
+      otbgtyggggggoottbtbt
+      ttbgtyoooooootttbttb
+      ttbtbottttttttbtbtbb
+      bbttbotbttttttbtbbb.
+      .bttbttttttttbbb....
+      ...bbbbbbbbbbb......
+    `),
+    // Overpacked scout's kit with a map case and a little hanging potion.
+    stamp(`
+      .......ygggot....Yy..
+      ......gt....ot..Yyto.
+      ...eefeaeaaara.Yyto..
+      .efeegyeaaeogyYyto...
+      .erregyaaraogyoto....
+      ..aaagorraatoooot....
+      ..bttooogggogttdtm...
+      .ssccccciiccccmodm...
+      .cissmsygssmsmtbm..c.
+      .csmmogyYgmdmgtbsccs.
+      .smmmgYgoggmmyotccsm.
+      .msddogYggddgyttmmsd.
+      .gygddtggddogyttmbdd.
+      igygmmdddddottbtmddd.
+      ixmcssccccsmmsstbmdm.
+      nzzjydmmmmdggdmbdmmd.
+      jxxjgdgyygdoobmbddd..
+      .njqgbgbogbttbmbdd...
+      ..dmttgyggbttbmbd....
+      ...ddtttttbbbbbd.....
+      ....bbbbbbbbbbb......
+    `),
+  ],
+  A: [
+    stamp(`
+      vvvplpvpplpv
+      pllhlppvvlpvl
+      vppplppvvpvp
+      vvvppvvuvvv
+      yyYyyggoo
+      .tttoggYyyyg.
+      .vplllpvbbgyyo.
+      .vlhlplvpvbgoyg.
+      .plllppvvvbgo.gy.
+      .plllpvvupvgou.yg.
+      .plllpvuuuvyou.og.
+      .vplppvukkuvugou...
+      .pvppvukkkkupvgo...
+      .ppvvpuukkupvygb...
+      .ppvvvpluuvvvoou...
+      .pvuvvpllpvvvuu....
+      .vvuuuuuppppvvvu...
+      ..vvvuuuuuuvvuu....
+      ....uuuuuuuuuu.....
+    `),
+    stamp(`
+      ....h.....ly....h..
+      ...hlp..phlp...lp..
+      ....lppplpvv..lp...
+      .hl..plvpupvvvp....
+      ..llppvupvuppv.....
+      ...vvplpppllllv....
+      ...yYgggyyyggggo...
+      ....gttgtbtoobg....
+      ...hlplggbbpvvgyg..
+      ..lllpvggtuvvv.og..
+      .hllvupYyouplpv.go.
+      .llpvygggyyoppp.gy.
+      .lpvyYplhpgygppv.yo
+      .ppgyhluulhggvpv.go
+      .pvoglukkungooppv..
+      .pvtypluvxlgtuupv..
+      .vvuoglxzljgutuvv..
+      ..vuutgggygotuuv...
+      ...vuuuttottuuv....
+      .....vvvuuuuv......
+      ........l..........
+    `),
+  ],
+  S: [
+    // A brass infinity clasp over two stitched saddle pockets.
+    stamp(`
+      ygYyyyygg
+      yg.......og
+      yo.........og
+      yyYyyYYgggyyygyygg
+      yYgygggoggygggoggggo
+      gyxxzxnngynxxnjjnjgo
+      gyxnnxnjygnnjnjjjjgo
+      gyxjjjjjjjjjjjjqqngo
+      yxjYyygqnqyyYygqjjgo
+      gngYqnyygyYqqygojjgo
+      gnyyjqqYYgqqqogoqqgo
+      gnogyggyqggygggqqjgo
+      gnjtootnqqtootqqqjgo
+      gnjjjjjoyogqqqqjjqgo
+      gjnnnnjgyggjjjjqqqgo
+      gnnqjjqtogtqqqqqjjoo
+      gjjqqqjoogqqqqqqqqoo
+      ygggggggggggoooooooo
+      totttttttttttttttt
+    `),
+    stamp(`
+      ...x....zz......x....
+      ...zn..nzWz....nx....
+      ...jzn..xx....nzj....
+      i...jzn.jn...nxj...i.
+      ci...jxxxxxxnxj...ic.
+      .ccnnnzzzzzxnnnjjcs..
+      ..myYygggggggggygm...
+      ...jxnnnyYygjnxjq....
+      ..xznnjjgWygjjnnjq...
+      .nzzxjjjoggoqqjjjqj..
+      .nznjjjqqtqqqqqjnqq..
+      jxnnYyygjqqyYyggqnqq.
+      nxjYyjnyygyYjqoggtjqq
+      nxqygqqoyYgqqqbggtjjq
+      nnqgyggygqgyggggtjjqq
+      jnqqotttjqqottttqnjqq
+      .nnjqjxnjqqjjqqjnnjq.
+      .jxnnxnnqqjjnjjnnjq..
+      ..jnxxzxxxxnnxnnjq...
+      ...jjnnnnnnnjjjjq....
+      .......qqqqqq.......
+    `),
+  ],
+}
+const ring = {
+  D: [
+    stamp(`
+      .....ggyyggggg....
+      ...gyYYgggggogo...
+      ..gYYgttttboogo...
+      .gYgtbt....btgo...
+      .ogoob......togt..
+      .ogot.......togt..
+      .ogot.......togo..
+      .otot.......ogot..
+      .otot......oggot..
+      .ttgt.....oggot...
+      .btgyg..ogggot....
+      ..toyygggygot.....
+      ...otggggott......
+      ....tottttt.......
+    `),
+    // A split copper wire ring hammered into a serpent.
+    stamp(`
+      ......gyyygog....
+      ....gYygotoogo...
+      ...yYot.ggygggo..
+      ..ggtt..gy#zgot..
+      .ggtt...goooott..
+      .ggt.....tttbt...
+      .ogt.......tto...
+      .oot........oo...
+      .tog...go...go...
+      ..ggg..tgg.gggo..
+      ...gygo.tggggo...
+      ....ogygotttt....
+      .....bogygggo....
+      .......ttttt.....
+    `),
+  ],
+  C: [
+    stamp(`
+      .....iiWWiiii....
+      ...iWWiccccscc...
+      ..iWicssmmmmscc..
+      .iWicmddkkddmsc..
+      .iicmd.....ddmsm.
+      .ccmd.......dmsm.
+      .csmd.......dmsm.
+      .csmd.......mssm.
+      .ssmd.......scss.
+      .mscm......sicsm.
+      .msci.....sicss..
+      ..msii..sciissm..
+      ..dmsiiciWicsm...
+      ...dmsccicssm....
+      ....dmmssmmd.....
+      ......dddd.......
+    `),
+    stamp(`
+      ........c..........
+      .......iWc.........
+      ......iWiccs.......
+      ....ciWimcicsc.....
+      ...cWimnznmcisc....
+      ..iWimnxzxnmsssm...
+      .cismmdnnndmddmsm..
+      .isdmdmmdmm...dmsm.
+      .msdmd..d.....dmsm.
+      .mscmm........dmcm.
+      ..mis.........dmc..
+      ..sccm.......dmcm..
+      ..msccs.....sscm...
+      ...dmciiccccicm....
+      ....dmsciWicsm.....
+      .....ddmccsmd......
+      .......dmmmd.......
+    `),
+  ],
+  B: [
+    stamp(`
+      ......cyyygg.....
+      ....cyYLLLyyg....
+      ...cgYLGWGLygo...
+      ..icgYLGWGGygb...
+      .iWcgyWWWWWgocm..
+      .iicogGGWGGttsm..
+      .ccstogGWGtbdmsm.
+      .ssmdtoggtt.dmsm.
+      .msmd..tb...dmsm.
+      .dmsm.......scsm.
+      .dmsc......sicsm.
+      ..mysc....sicss..
+      ..dgygssccicsm...
+      ...dgygciicsm....
+      ....dmmssmmd.....
+      ......dddd.......
+    `),
+    stamp(`
+      ...........FLL....
+      .....F.....FLG....
+      ....FLG...FLGD....
+      ....FLLG.FLGLD....
+      ....LLGGyFGD......
+      ..ggtGDyYtoGGG....
+      .gtyyygWzgyyLLG...
+      .goFLGgxngtDLLLG..
+      .goLLDogyotb.DGD..
+      .tgLG...t...ogt...
+      .toDD.......gyt...
+      ..ogt......gygo...
+      ..toygg...gygt....
+      ...tgyygogygo.....
+      ....togygggo......
+      .....bttott.......
+    `),
+  ],
+  A: [
+    stamp(`
+      ....yyy...yyg....
+      ...yYffy.yffego..
+      ..gYfWfegeeeeag..
+      ..gyffeeeeeeaag..
+      .yoeeeeeeeaaaag..
+      .gygaeeeeaaaago..
+      .ggtggaaaaarggo..
+      .ogttogaaargoogt.
+      .ogob.tgargo.got.
+      .tggo..tggt..ggt.
+      .toygt..tt..gygo.
+      ..oygo.....gyyg..
+      ..toggg..ogygo...
+      ...toyggyyggo....
+      ....toggggot.....
+      ......tott.......
+    `),
+    stamp(`
+      ........yf.........
+      ...i...yfeg....i...
+      ...ci.yfYfeg..ic...
+      ...ciigfWfeagics...
+      ...iccyffeeagcsm...
+      ...iccyfeeaarcmm...
+      .s..cigeearrgsm..s.
+      .si..cyfeaarcm..is.
+      .sicssggarrogscism.
+      .mciccggaaggsicssm.
+      ..msscmoygomsmsmm..
+      ..mdmsm.og.dmdmdm..
+      ...dmcc....dmcmd...
+      ...dmsis..dmcsm....
+      ....dmciidsicm.....
+      .....dmccscsm......
+      ......ddmmmd.......
+    `),
+  ],
+  S: [
+    stamp(`
+      ........yYy........
+      ....y.yYyyYyg.g....
+      ...yyYyFzzxnyygg...
+      ...gYyFzWzxxnygo...
+      ..ygYFzWWzxxnjygg..
+      .ygoYzWzzxxnnjyogt.
+      .ygoyxzzxxnnjjyogt.
+      .ogogxxxxnnnjqgogt.
+      .ogotyxnnnjjngtogt.
+      .ogotogznnjxytbogt.
+      .gygt.toYYYgt.tgyo.
+      .oygo..tgggt..gygo.
+      ..gyyg..ttt..gyyg..
+      ..ogygg.....gyygo..
+      ...ogyyg...gyygo...
+      ....ogyygggYYgo....
+      .....togggggot.....
+      .......ttttt.......
+    `),
+    stamp(`
+      .........F..........
+      ........FFF.........
+      .F.....FzFLG.....L..
+      .LF...FzWzLGG...FL..
+      .GLF..FWFFLLG..FLG..
+      .GLLG.gFLLLGg.GLLG..
+      ..GGLGyLLGGgyGLGG...
+      ...DGLyGGDgyGLGD....
+      .F..oYGgDgyFGyo..L..
+      .LFgyFDygyLGDoygFL..
+      .GLyGgogygGgttoGLG..
+      ..GygttooggtbtogG...
+      ...ygt..gyo..togt...
+      ...ogt...t...oyg....
+      ...oygo.....gygo....
+      ....oygo...gygo.....
+      .....ogyggyYgo......
+      ......ogyyggo.......
+      .......togot........
+    `),
+  ],
+}
+
+const items = { rightHand, bag, ring }
+
+export function drawTreasures(c, item, variant) {
+  const pair = items[item.type]?.[item.tier]
+  if (!pair) return
+  for (const [x, y, ink] of pair[variant === 'B' ? 1 : 0]) {
+    c.fillStyle = ink
+    c.fillRect(x, y, 1, 1)
+  }
+}

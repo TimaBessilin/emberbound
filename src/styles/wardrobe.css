@@ -11,7 +11,7 @@
 }
 .ward-rack {
   display: grid;
-  grid-template-columns: clamp(62px, 22%, 78px) minmax(0, 1fr) clamp(62px, 22%, 78px);
+  grid-template-columns: clamp(68px, 24%, 88px) minmax(0, 1fr) clamp(68px, 24%, 88px);
   grid-template-rows: repeat(4, minmax(59px, 1fr));
   row-gap: 6px;
 }
@@ -26,51 +26,135 @@
   box-shadow:
     inset 0 2px #080f1c,
     0 2px #1d2e42;
-  color: #b1c5da;
   font-size: 12px;
 }
+.ward-slot.vacant { color: #b1c5da }
 .ward-slot.vacant svg {
   filter: grayscale(0.85) brightness(0.88);
   opacity: 0.63;
 }
 .ward-slot.worn {
-  color: var(--cream);
-  background: #233750;
-  border-color: #6b829b;
-  box-shadow:
-    inset 0 -3px #14243a,
-    inset 0 2px #334c66;
+  display: grid;
+  grid-template: minmax(0, 1fr) 19px / 1fr;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+  border-color: color-mix(in srgb, currentColor 54%, #142338);
+  background: linear-gradient(165deg, color-mix(in srgb, currentColor 16%, #122039), #101c30 80%);
+  box-shadow: inset 0 2px color-mix(in srgb, currentColor 26%, transparent), 0 2px #061022;
 }
-.ward-slot.worn svg {
-  margin-right: 12px;
+.ward-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  container-type: size;
 }
-.ward-slot:is(:hover, :focus) {
-  border-color: var(--gold);
-  background: #343848;
+.ward-art > svg {
+  width: min(100cqh, 100cqw - 36px, 48px);
+  height: auto;
+  filter: drop-shadow(0 2px #050b18);
 }
-.ward-slot .rank,
-.ward-value {
+.ward-label { display: none }
+.ward-tier b {
+  color: #0b1525;
+  font-weight: 850;
+}
+.ward-tier {
   position: absolute;
-  right: 4px;
-  top: 4px;
-  font-size: 11px;
-  font-weight: 750;
-  text-shadow: 1px 1px #07101a;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 21px;
+  padding-top: 1px;
+  background: currentColor;
+  font-size: 13px;
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 75% 75%, 75% 87%, 55% 87%, 55% 100%, 40% 100%, 40% 87%, 20% 87%, 20% 75%, 0 75%);
+}
+.ward-enchant {
+  position: absolute;
+  right: 1px;
+  top: 2px;
+  display: grid;
+  justify-items: center;
+  color: #ffbf80;
+  font-size: 10px;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px #020511;
+  filter: drop-shadow(0 1px #050918);
+}
+.ward-enchant.open { right: 2px }
+.ward-enchant.reinforced { color: #99dbff }
+.ward-enchant.vital { color: #ff9ead }
+.ward-art.enchanted > svg {
+  width: min(100cqh, 100cqw - 43px, 48px);
+  margin-right: 7px;
+}
+@container (max-width: 71px) {
+  .ward-tier { width: 15px; height: 19px; font-size: 12px }
+  .ward-art.enchanted > svg {
+    width: min(100cqh, 100cqw - 40px);
+    margin-right: 10px;
+  }
+}
+@container (min-height: 60px) {
+  .ward-enchant { right: 2px; font-size: 10px }
+  .ward-enchant svg { width: 16px; height: 16px }
+  .ward-art.enchanted > svg {
+    width: min(100cqw - 44px, 100cqh - 10px);
+    margin: 0 8px 0 0;
+  }
+}
+@container (min-height: 90px) {
+  .ward-enchant { font-size: 11px }
+  .ward-label {
+    display: block;
+    color: var(--light);
+    position: absolute;
+    bottom: 3px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ward-art > svg, .ward-art.enchanted > svg {
+    position: absolute;
+    bottom: 20px;
+    width: min(100cqh - 51px, 100cqw - 16px);
+    margin: 0;
+  }
 }
 .ward-value {
-  top: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  border-radius: 0 0 3px 3px;
+  background: #0a1525;
+  color: var(--mist);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ward-value b {
+  font-size: 13px;
   color: var(--cream);
-  background: #172338;
-  padding-inline: 1px;
+  font-weight: 750;
+}
+.ward-slot:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+  background-color: #343848;
 }
 .ward-spare {
   position: absolute;
-  left: -1px;
-  top: -1px;
+  left: 1px;
+  bottom: 20px;
   width: 9px;
   height: 9px;
   background: var(--teal);
-  clip-path: polygon(0 0, 100% 0, 100% 33%, 66% 33%, 66% 66%, 33% 66%, 33% 100%, 0 100%);
+  clip-path: polygon(0 100%, 100% 100%, 100% 67%, 66% 67%, 66% 33%, 33% 33%, 33% 0, 0 0);
+}
+.ward-slot.vacant .ward-spare {
+  top: 1px;
+  transform: scaleY(-1);
 }
 .ward-portrait {
   grid-area: 1 / 2 / 5 / 3;
@@ -159,20 +243,11 @@
   border-color: #326562;
   background: #142e36;
 }
-.set-slots .match small,
-.ward-bonus b {
+.set-slots .match small {
   color: var(--teal);
 }
 .ward-set button:is(:hover, :focus-visible) {
   border-color: var(--gold);
-}
-.ward-bonus {
-  color: var(--mist);
-  text-align: center;
-  font-size: 13px;
-}
-.ward-bonus b {
-  margin-left: 5px;
 }
 .ward-pips i {
   padding: 1px;
@@ -319,54 +394,34 @@
   margin-top: 16px;
 }
 .piece-actions button {
-  flex: 1;
-  min-height: 52px;
-  padding: 4px;
-  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 56px;
+  flex-direction: column;
+  padding: 5px 1px 7px;
+  gap: 3px;
   font-size: 14px;
+}
+.piece-actions button > span, .piece-actions small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .piece-actions small {
+  font-size: 12px;
   color: var(--mist);
-  font-weight: 500;
-  gap: 3px;
-  margin-top: 2px;
+  min-height: 17px;
 }
-.piece-enchant {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 5px 10px;
-  border-top: 1px solid var(--line);
-  margin-top: 16px;
-  padding-top: 14px;
-  color: var(--mist);
-  font-size: 13px;
-}
-.piece-enchant > div {
-  display: flex;
-  align-items: baseline;
-  gap: 3px 10px;
-  flex-wrap: wrap;
-}
-.piece-enchant > div span {
-  color: var(--gold);
-}
-.piece-enchant b {
-  color: #ffc7a6;
-}
-.piece-enchant button {
-  grid-area: 2 / 2;
-  min-height: 44px;
-  padding: 6px 9px;
-  gap: 4px;
-  font-size: 14px;
-}
-.piece-enchant button:disabled {
+.piece-actions button:disabled {
   background: #111c2e;
   border-color: #374862;
 }
-.piece-enchant > div {
-  grid-column: 1 / -1;
+.piece-actions button[data-do="enchant"]:enabled {
+  color: var(--gold);
+}
+@media (max-width: 360px) {
+  .piece-actions { gap: 4px }
+  .piece-actions button > span svg { display: none }
 }
 @media (max-width: 410px) {
   .piece-main {
